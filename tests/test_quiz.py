@@ -1,16 +1,39 @@
-from quiz import ist_richtig, lade_fragen
+import json
+
+import pytest
+
+from quiz import ist_richtig, lade_kategorien, mische_antworten, pruefe_frage
+
+GUT = {"frage": "Test?", "antworten": ["a", "b", "c", "d"], "richtig": 2}
 
 
 def test_richtige_antwort_wird_erkannt():
-    assert ist_richtig({"richtig": 2}, 2)
+    assert ist_richtig(GUT, 2)
 
 
 def test_falsche_antwort_wird_erkannt():
-    assert not ist_richtig({"richtig": 2}, 0)
+    assert not ist_richtig(GUT, 0)
 
 
-def test_jede_frage_ist_vollstaendig():
-    for frage in lade_fragen():
-        assert frage["frage"]
-        assert len(frage["antworten"]) == 4
-        assert frage["richtig"] in range(4)
+def test_alle_fragendateien_sind_gueltig():
+    kategorien = lade_kategorien()
+    assert len(kategorien) >= 3
+    assert all(kategorien.values())
+
+
+def test_neue_datei_wird_zur_kategorie(tmp_path):
+    (tmp_path / "kino.json").write_text(json.dumps([GUT]), encoding="utf-8")
+    assert list(lade_kategorien(tmp_path)) == ["kino"]
+
+
+@pytest.mark.parametrize("aenderung", [
+    {"frage": ""}, {"antworten": ["a", "b"]}, {"richtig": 4},
+])
+def test_fehlerhafte_frage_wird_abgelehnt(aenderung):
+    with pytest.raises(ValueError):
+        pruefe_frage({**GUT, **aenderung})
+
+
+def test_mischen_behaelt_die_loesung():
+    neu = mische_antworten(GUT)
+    assert neu["antworten"][neu["richtig"]] == "c"

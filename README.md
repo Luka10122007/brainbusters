@@ -19,9 +19,19 @@
 | T2 | Falsche Antwort gewählt | wird als falsch erkannt |
 | T3 | Fragendatei prüfen | Fragetext, 4 Antworten, gültige Lösung |
 
+## Testszenarien (Iteration 1)
+| Nr. | Szenario | Erwartung |
+|-----|----------|-----------|
+| T4 | Neue JSON-Datei im Ordner `fragen` | erscheint als Kategorie |
+| T5 | Frage ohne Text, mit 2 Antworten oder ungültiger Lösung | wird abgelehnt |
+| T6 | Antworten werden gemischt | Lösung bleibt korrekt |
+
+## Neue Fragen hinzufügen
+Eine `.json`-Datei im Ordner `fragen` ergänzen oder erweitern. `richtig` zählt ab 0.
+
 ## Iterationen
 - [x] 0: Eine Frage, erste Tests, Pipeline (nur Testen)
-- [ ] 1: Kategorien und Prüfung der Fragen
+- [x] 1: Kategorien und Prüfung der Fragen
 - [ ] 2: Runden, Punkte, Sieger
 - [ ] 3: Duell gegen Freund oder Zufallsgegner
 - [ ] 4: Weboberfläche und Zeitlimit
