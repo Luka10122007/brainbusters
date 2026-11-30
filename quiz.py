@@ -1,7 +1,9 @@
-"""BrainBusters - Iteration 1: Kategorien wählen und Fragen prüfen."""
+"""BrainBusters - Iteration 2: Duell zu zweit an einem Computer."""
 import json
 import random
 from pathlib import Path
+
+from spiel import RUNDEN, sieger, waehle_fragen, werfer
 
 FRAGEN_ORDNER = Path(__file__).parent / "fragen"
 
@@ -51,19 +53,42 @@ def waehle_nummer(text, anzahl):
         print("Ungültige Eingabe.")
 
 
-def main():
-    kategorien = lade_kategorien()
-    namen = list(kategorien)
-    for nummer, name in enumerate(namen, start=1):
-        print(f"  {nummer}) {name.capitalize()}")
-    name = namen[waehle_nummer("Wähle eine Kategorie", len(namen))]
-
-    frage = mische_antworten(random.choice(kategorien[name]))
+def stelle_frage(frage):
+    """Zeigt eine Frage und gibt zurück, ob sie richtig beantwortet wurde."""
     print("\n" + frage["frage"])
     for nummer, antwort in enumerate(frage["antworten"], start=1):
         print(f"  {nummer}) {antwort}")
-    auswahl = waehle_nummer("Deine Antwort", 4)
-    print("Richtig!" if ist_richtig(frage, auswahl) else "Leider falsch.")
+    richtig = ist_richtig(frage, waehle_nummer("Deine Antwort", 4))
+    print("Richtig!" if richtig else "Leider falsch.")
+    return richtig
+
+
+def main():
+    kategorien = lade_kategorien()
+    offen = list(kategorien)
+    erster = input("Name Spieler 1: ").strip() or "Spieler 1"
+    zweiter = input("Name Spieler 2: ").strip() or "Spieler 2"
+    if zweiter == erster:
+        zweiter += " (2)"
+    spieler = [erster, zweiter]
+    punkte = {name: 0 for name in spieler}
+
+    for runde in range(min(RUNDEN, len(offen))):
+        print(f"\n=== Runde {runde + 1} ===")
+        for nummer, name in enumerate(offen, start=1):
+            print(f"  {nummer}) {name.capitalize()}")
+        wahl = waehle_nummer(f"{werfer(runde, spieler)}, wähle eine Kategorie", len(offen))
+        fragen = waehle_fragen(kategorien[offen.pop(wahl)])
+
+        for name in spieler:
+            input(f"\n{name} ist dran. Enter zum Starten...")
+            for frage in fragen:
+                punkte[name] += stelle_frage(mische_antworten(frage))
+
+        print("\nStand: " + ", ".join(f"{n}: {p}" for n, p in punkte.items()))
+
+    gewinner = sieger(punkte)
+    print(f"\n{gewinner} gewinnt!" if gewinner else "\nUnentschieden!")
 
 
 if __name__ == "__main__":
