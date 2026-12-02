@@ -35,6 +35,21 @@
 | T10 | Fragen für eine Runde ziehen | keine doppelt |
 | T11 | Komplettes Spiel durchspielen | Sieger wird angezeigt |
 
+## Testszenarien (Iteration 3)
+| Nr. | Szenario | Erwartung |
+|-----|----------|-----------|
+| T12 | Freund tritt per Code bei | beide sind im Duell |
+| T13 | Zwei Fremde wählen "Zufallsgegner" | werden zusammengebracht, nie mit sich selbst |
+| T14 | Falscher Spieler wählt Kategorie, antwortet doppelt, ungültige Antworten | wird abgelehnt |
+| T15 | Spieler fragt den Spielstand ab | Lösungen und fremde Antworten bleiben verborgen |
+| T16 | Komplettes Duell über die Web-API | Punkte und Sieger stimmen |
+| T17 | Unbekannter Code / Regelverstoß | Fehler 404 bzw. 400 |
+
+## Server starten
+    pip install -r requirements.txt
+    python -m uvicorn server:app
+Dann im Browser `http://127.0.0.1:8000/docs` öffnen: Dort kann man die Schnittstelle ausprobieren.
+
 ## Neue Fragen hinzufügen
 Eine `.json`-Datei im Ordner `fragen` ergänzen oder erweitern. `richtig` zählt ab 0.
 
@@ -42,6 +57,6 @@ Eine `.json`-Datei im Ordner `fragen` ergänzen oder erweitern. `richtig` zählt
 - [x] 0: Eine Frage, erste Tests, Pipeline (nur Testen)
 - [x] 1: Kategorien und Prüfung der Fragen
 - [x] 2: Runden, Punkte, Sieger
-- [ ] 3: Duell gegen Freund oder Zufallsgegner
+- [x] 3: Duell gegen Freund oder Zufallsgegner
 - [ ] 4: Weboberfläche und Zeitlimit
 - [ ] 5: Auslieferung über die Pipeline
