@@ -93,3 +93,10 @@ def test_zufallsgegner_werden_zusammengebracht():
     zweites = halle.zufallsgegner("Ben")
     assert zweites is erstes and zweites.phase() == "kategorie_waehlen"
     assert halle.zufallsgegner("Carl") is not erstes
+
+
+def test_zeit_abgelaufen_zaehlt_als_falsch():
+    duell = neues_duell()
+    duell.waehle_kategorie("Anna", duell.optionen()[0])
+    duell.antworte("Anna", [-1, -1])
+    assert duell.punkte()["Anna"] == 0

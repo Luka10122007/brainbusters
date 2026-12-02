@@ -66,8 +66,9 @@ class Duell:
         runde = self.runden[-1]
         if name in runde["antworten"]:
             raise ValueError("Du hast diese Runde schon geantwortet.")
-        if len(antworten) != len(runde["fragen"]) or any(a not in range(4) for a in antworten):
+        if len(antworten) != len(runde["fragen"]) or any(a not in range(-1, 4) for a in antworten):
             raise ValueError("Ungültige Antworten.")
+        # -1 bedeutet: Zeit abgelaufen, keine Antwort
         runde["antworten"][name] = antworten
 
     # --- Auswertung --------------------------------------------------

@@ -1,5 +1,8 @@
 """Web-API für BrainBusters. Start: python -m uvicorn server:app"""
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from duell import Spielhalle
@@ -7,6 +10,11 @@ from quiz import lade_kategorien
 
 app = FastAPI(title="BrainBusters")
 halle = Spielhalle(lade_kategorien())
+
+
+@app.get("/", include_in_schema=False)
+def startseite():
+    return FileResponse(Path(__file__).parent / "static" / "index.html")
 
 
 class Name(BaseModel):

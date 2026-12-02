@@ -50,3 +50,9 @@ def test_regelverstoss_gibt_400():
     code = client.post("/duelle/freund", json={"name": "Anna"}).json()["id"]
     antwort = client.post(f"/duelle/{code}/antworten", json={"name": "Anna", "antworten": [0, 0]})
     assert antwort.status_code == 400
+
+
+def test_startseite_wird_ausgeliefert():
+    antwort = neuer_client().get("/")
+    assert antwort.status_code == 200
+    assert "BRAIN" in antwort.text and "BUSTERS" in antwort.text

@@ -45,6 +45,18 @@
 | T16 | Komplettes Duell über die Web-API | Punkte und Sieger stimmen |
 | T17 | Unbekannter Code / Regelverstoß | Fehler 404 bzw. 400 |
 
+## Testszenarien (Iteration 4)
+| Nr. | Szenario | Erwartung |
+|-----|----------|-----------|
+| T18 | Startseite aufrufen | wird ausgeliefert |
+| T19 | Zeit abgelaufen (-1) | zählt als falsche Antwort |
+| T20 | Manuell/Browser: zwei Spieler spielen ein Duell über die Webseite | Duell läuft bis zum Ergebnis |
+| T21 | Manuell/Browser: Frage 20 s unbeantwortet | springt zur nächsten Frage |
+
+## Spielen
+    python -m uvicorn server:app
+Dann im Browser `http://127.0.0.1:8000` öffnen (für zwei Spieler zwei Browserfenster nutzen, z. B. ein privates Fenster).
+
 ## Server starten
     pip install -r requirements.txt
     python -m uvicorn server:app
@@ -58,5 +70,5 @@ Eine `.json`-Datei im Ordner `fragen` ergänzen oder erweitern. `richtig` zählt
 - [x] 1: Kategorien und Prüfung der Fragen
 - [x] 2: Runden, Punkte, Sieger
 - [x] 3: Duell gegen Freund oder Zufallsgegner
-- [ ] 4: Weboberfläche und Zeitlimit
+- [x] 4: Weboberfläche und Zeitlimit
 - [ ] 5: Auslieferung über die Pipeline
