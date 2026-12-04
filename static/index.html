@@ -30,6 +30,15 @@
   .frage { font-size:1.2rem; margin:0 0 16px; line-height:1.4; }
   .antwort { background:#2f2b5c; color:var(--text); text-align:left; }
   .fehler { color:var(--bad); text-align:center; min-height:1.4em; }
+  h2 { font-size:1.1rem; margin:0 0 12px; text-align:center; }
+  table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  th { color:var(--muted); font-weight:400; font-size:.8rem; }
+  th, td { padding:6px 3px; text-align:center; }
+  td.name, th.name { text-align:left; word-break:break-word; }
+  tr.ich td { color:var(--accent); font-weight:700; }
+  ul.letzte { list-style:none; padding:0; margin:12px 0 0; font-size:.9rem; }
+  ul.letzte li { padding:6px 0; border-top:1px solid #2f2b5c; }
+  .klein { font-size:.8rem; }
   .ergebnis { font-size:1.6rem; text-align:center; font-weight:800; margin:8px 0 16px; }
 </style>
 </head>
@@ -46,6 +55,8 @@
     <button id="btn-beitreten" class="second">Mit Code beitreten</button>
   </section>
 
+  <section id="rang" class="card"></section>
+
   <section id="spiel" class="hidden">
     <div class="card scorebar">
       <div><span id="n1"></span><b id="p1">0</b></div>
@@ -56,6 +67,7 @@
   </section>
 
   <p class="fehler" id="fehler" role="alert"></p>
+  <p class="muted"><a href="/admin" style="color:var(--muted)">Fragen verwalten</a></p>
 </main>
 
 <script>
@@ -88,6 +100,35 @@ function el(tag, text, klasse) {
 }
 function inhaltLeeren() { clearInterval(S.timer); $("inhalt").replaceChildren(); return $("inhalt"); }
 
+async function zeigeRangliste(box, eigener) {
+  try {
+    const d = await api("/rangliste");
+    box.replaceChildren(el("h2", "🏆 Rangliste"));
+    if (!d.tabelle.length) { box.append(el("p", "Noch keine Spiele. Sei der Erste im Ranking!", "muted")); return; }
+    const tabelle = el("table"), kopf = el("tr");
+    [["#", ""], ["Name", "name"], ["Sp", ""], ["S", ""], ["U", ""], ["N", ""], ["Richtig", ""], ["Pkt", ""]]
+      .forEach(([t, k]) => kopf.append(el("th", t, k)));
+    tabelle.append(kopf);
+    d.tabelle.forEach(z => {
+      const zeile = el("tr", undefined, z.name === eigener ? "ich" : "");
+      [[z.platz], [z.name, "name"], [z.spiele], [z.siege], [z.unentschieden], [z.niederlagen], [z.richtig], [z.punkte]]
+        .forEach(([t, k]) => zeile.append(el("td", String(t), k)));
+      tabelle.append(zeile);
+    });
+    box.append(tabelle, el("p", "Sp = Spiele, S = Siege, U = Unentschieden, N = Niederlagen, Richtig = richtige Antworten. Punkte: 3 pro Sieg, 1 pro Unentschieden.", "muted klein"));
+    if (d.letzte.length) {
+      box.append(el("h2", "Letzte Duelle"));
+      const liste = el("ul", undefined, "letzte");
+      d.letzte.forEach(l => {
+        const [a, b] = l.spieler;
+        const ende = l.sieger === null ? "Unentschieden" : `${l.sieger} gewinnt`;
+        liste.append(el("li", `${a} ${l.punkte[a]} : ${l.punkte[b]} ${b}, ${ende}`));
+      });
+      box.append(liste);
+    }
+  } catch (e) { box.replaceChildren(el("p", "Die Rangliste ist gerade nicht erreichbar.", "muted")); }
+}
+
 function leseName() {
   const name = $("name").value.trim();
   if (!name) { zeigeFehler("Bitte gib zuerst deinen Namen ein."); return null; }
@@ -101,7 +142,7 @@ async function starten(aktion) {
     const d = await aktion(name);
     S.id = d.id; S.name = name; S.key = null;
     merke({ id: S.id, name });
-    $("start").classList.add("hidden"); $("spiel").classList.remove("hidden");
+    $("start").classList.add("hidden"); $("rang").classList.add("hidden"); $("spiel").classList.remove("hidden");
     abfragen(); clearInterval(S.poll); S.poll = setInterval(abfragen, 2000);
   } catch (e) { zeigeFehler(e.message); }
 }
@@ -131,7 +172,7 @@ function zeichne(d) {
     if (d.optionen) {
       box.append(el("p", "Wähle eine Kategorie:", "muted"));
       d.optionen.forEach(k => {
-        const b = el("button", k.charAt(0).toUpperCase() + k.slice(1));
+        const schoen = k.replace(/[-_]/g, " "), b = el("button", schoen.charAt(0).toUpperCase() + schoen.slice(1));
         b.onclick = async () => { b.disabled = true; try { await api(`/duelle/${S.id}/kategorie`, { name: S.name, kategorie: k }); abfragen(); } catch (e) { zeigeFehler(e.message); b.disabled = false; } };
         box.append(b);
       });
@@ -142,7 +183,10 @@ function zeichne(d) {
     clearInterval(S.poll); merke(null);
     const text = d.sieger === null ? "Unentschieden!" : d.sieger === S.name ? "Du hast gewonnen! 🎉" : `${d.sieger} gewinnt.`;
     const b = el("button", "Neues Spiel"); b.onclick = () => location.reload();
-    box.append(el("div", text, "ergebnis"), b);
+    const stand = `${S.name} ${d.punkte[S.name]} : ${d.punkte[gegner]} ${gegner}`;
+    const rang = el("div");
+    box.append(el("div", text, "ergebnis"), el("p", `Endstand: ${stand}`, "muted"), b, rang);
+    zeigeRangliste(rang, S.name);
   }
 }
 
@@ -179,6 +223,7 @@ $("btn-beitreten").onclick = () => {
   starten(name => api("/duelle/beitreten", { name, code }));
 };
 
+zeigeRangliste($("rang"));
 const alt = gemerkt();                                 // Seite neu geladen: Spiel fortsetzen
 if (alt) { $("name").value = alt.name; starten(() => Promise.resolve({ id: alt.id })); }
 </script>

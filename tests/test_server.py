@@ -56,3 +56,25 @@ def test_startseite_wird_ausgeliefert():
     antwort = neuer_client().get("/")
     assert antwort.status_code == 200
     assert "BRAIN" in antwort.text and "BUSTERS" in antwort.text
+
+
+def test_rangliste_ueber_die_api():
+    client = neuer_client()
+    assert client.get("/rangliste").json() == {"tabelle": [], "letzte": []}
+    code = client.post("/duelle/freund", json={"name": "Anna"}).json()["id"]
+    client.post("/duelle/beitreten", json={"code": code, "name": "Ben"})
+    for _ in range(3):
+        am_zug = client.get(f"/duelle/{code}", params={"name": "Anna"}).json()["am_zug"]
+        auswahl = client.get(f"/duelle/{code}", params={"name": am_zug}).json()["optionen"][0]
+        client.post(f"/duelle/{code}/kategorie", json={"name": am_zug, "kategorie": auswahl})
+        for name in ("Anna", "Ben"):
+            client.post(f"/duelle/{code}/antworten", json={"name": name, "antworten": [0, 0]})
+    daten = client.get("/rangliste").json()
+    assert [z["name"] for z in daten["tabelle"]] == ["Anna", "Ben"]   # gleicher Stand, nach Namen sortiert
+    assert daten["tabelle"][0]["spiele"] == 1 and daten["letzte"][0]["spieler"] == ["Anna", "Ben"]
+
+
+def test_ungueltiger_name_gibt_400():
+    client = neuer_client()
+    assert client.post("/duelle/freund", json={"name": ""}).status_code == 400
+    assert client.post("/duelle/zufall", json={"name": "x" * 50}).status_code == 400

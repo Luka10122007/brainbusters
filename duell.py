@@ -3,16 +3,31 @@ import random
 import string
 
 from quiz import ist_richtig, mische_antworten
-from spiel import RUNDEN, sieger, waehle_fragen
+from rangliste import Rangliste
+from spiel import FRAGEN_PRO_RUNDE, RUNDEN, sieger, waehle_fragen
+
+
+MAX_NAME = 20
+
+
+def pruefe_name(name):
+    """Namen müssen 1 bis 20 Zeichen lang sein (Leerzeichen am Rand zählen nicht)."""
+    name = str(name).strip()
+    if not name or len(name) > MAX_NAME:
+        raise ValueError(f"Der Name muss 1 bis {MAX_NAME} Zeichen lang sein.")
+    return name
 
 
 class Duell:
-    def __init__(self, duell_id, spieler1, kategorien):
+    def __init__(self, duell_id, spieler1, kategorien, bei_ende=None):
+        self.bei_ende = bei_ende  # wird einmal aufgerufen, wenn das Duell beendet ist
+        self._gemeldet = False
         self.id = duell_id
         self.spieler = [spieler1]
         self.kategorien = kategorien
-        self.offen = list(kategorien)
-        self.max_runden = min(RUNDEN, len(kategorien))
+        # nur Kategorien mit genug Fragen für eine Runde werden angeboten
+        self.offen = [k for k, fragen in kategorien.items() if len(fragen) >= FRAGEN_PRO_RUNDE]
+        self.max_runden = min(RUNDEN, len(self.offen))
         self.runden = []  # pro Runde: {"kategorie", "fragen", "antworten"}
         self.angebot = None
 
@@ -70,6 +85,9 @@ class Duell:
             raise ValueError("Ungültige Antworten.")
         # -1 bedeutet: Zeit abgelaufen, keine Antwort
         runde["antworten"][name] = antworten
+        if self.phase() == "beendet" and self.bei_ende and not self._gemeldet:
+            self._gemeldet = True
+            self.bei_ende(self)
 
     # --- Auswertung --------------------------------------------------
     def punkte(self):
@@ -106,8 +124,9 @@ class Duell:
 class Spielhalle:
     """Verwaltet alle Duelle: Freunde über Code, Fremde über Warteschlange."""
 
-    def __init__(self, kategorien):
+    def __init__(self, kategorien, rangliste=None):
         self.kategorien = kategorien
+        self.rangliste = rangliste or Rangliste()
         self.duelle = {}
         self.wartend = None
 
@@ -116,7 +135,7 @@ class Spielhalle:
             code = "".join(random.choices(string.ascii_uppercase, k=5))
             if code not in self.duelle:
                 break
-        self.duelle[code] = Duell(code, name, self.kategorien)
+        self.duelle[code] = Duell(code, name, self.kategorien, self.rangliste.eintragen)
         return self.duelle[code]
 
     def hole(self, duell_id):
@@ -125,14 +144,15 @@ class Spielhalle:
         return self.duelle[duell_id]
 
     def freund_einladen(self, name):
-        return self._neues_duell(name)
+        return self._neues_duell(pruefe_name(name))
 
     def beitreten(self, code, name):
         duell = self.hole(code.upper())
-        duell.beitreten(name)
+        duell.beitreten(pruefe_name(name))
         return duell
 
     def zufallsgegner(self, name):
+        name = pruefe_name(name)
         if self.wartend and self.wartend.spieler[0] != name:
             duell, self.wartend = self.wartend, None
             duell.beitreten(name)
