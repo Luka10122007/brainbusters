@@ -1,7 +1,12 @@
 name: Pipeline
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+
 jobs:
   test:
+    name: 1. Testen
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -9,4 +14,25 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r requirements.txt
-      - run: pytest -v
+      - name: Syntax prüfen
+        run: python -m compileall -q quiz.py spiel.py duell.py fragenbank.py rangliste.py server.py
+      - name: Automatische Tests
+        run: pytest -v
+
+  paket:
+    name: 2. Paket bauen und prüfen
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Docker-Image bauen
+        run: docker build -t brainbusters .
+      - name: Container starten und Startseite abrufen
+        run: |
+          docker run -d -p 8000:8000 --name bb brainbusters
+          for i in $(seq 1 15); do
+            if curl -fs http://localhost:8000/ | grep -q BUSTERS; then echo "Container läuft"; exit 0; fi
+            sleep 2
+          done
+          docker logs bb
+          exit 1
