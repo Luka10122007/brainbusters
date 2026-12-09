@@ -43,14 +43,27 @@ def ist_richtig(frage, auswahl):
     return auswahl == frage["richtig"]
 
 
+HILFE_TEXT = """
+--- Steuerung & Hilfe ---
+  1 bis 4 (oder 1 bis 3)  Antwort bzw. Kategorie wählen, danach Enter
+  h                       diese Hilfe anzeigen
+Spielablauf: 3 Runden mit je 2 Fragen. Abwechselnd wählt ein Spieler die Kategorie.
+Richtig = 1 Punkt. Wer am Ende mehr Punkte hat, gewinnt.
+-------------------------
+"""
+
+
 def waehle_nummer(text, anzahl):
-    """Fragt so lange, bis eine gültige Zahl eingegeben wird."""
+    """Fragt so lange, bis eine gültige Zahl eingegeben wird. 'h' zeigt die Hilfe."""
     gueltig = [str(n) for n in range(1, anzahl + 1)]
     while True:
-        eingabe = input(f"{text} (1-{anzahl}): ").strip()
+        eingabe = input(f"{text} (1-{anzahl}, h = Hilfe): ").strip()
         if eingabe in gueltig:
             return int(eingabe) - 1
-        print("Ungültige Eingabe.")
+        if eingabe.lower() == "h":
+            print(HILFE_TEXT)
+        else:
+            print("Ungültige Eingabe. Mit h bekommst du Hilfe.")
 
 
 def stelle_frage(frage):

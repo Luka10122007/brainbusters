@@ -50,8 +50,8 @@
 |-----|----------|-----------|
 | T18 | Startseite aufrufen | wird ausgeliefert |
 | T19 | Zeit abgelaufen (-1) | zählt als falsche Antwort |
-| T20 | Manuell/Browser: zwei Spieler spielen ein Duell über die Webseite | Duell läuft bis zum Ergebnis |
-| T21 | Manuell/Browser: Frage 20 s unbeantwortet | springt zur nächsten Frage |
+| T20 | Browser-Test (automatisiert): zwei Spieler spielen ein Duell über die Webseite | Duell läuft bis zum Ergebnis |
+| T21 | Browser-Test (automatisiert): Frage 20 s unbeantwortet | springt zur nächsten Frage |
 
 ## Spielen
     python -m uvicorn server:app
@@ -59,17 +59,25 @@ Dann im Browser `http://127.0.0.1:8000` öffnen (für zwei Spieler zwei Browserf
 
 ## Pipeline (Continuous Delivery)
 Bei jedem Hochladen auf `main` läuft automatisch:
-1. **Testen**: Syntax prüfen, alle automatischen Tests
-2. **Paket bauen und prüfen**: Docker-Image bauen, Container starten, Startseite abrufen
+1. **Testen**: Syntax prüfen, alle Tests (89), Testabdeckung mindestens 90 Prozent
+2. **Browser-Tests**: 8 Tests mit echtem Server und echtem Browser (Chromium)
+3. **Paket bauen und prüfen**: Docker-Image bauen, Container starten, Startseite abrufen
 
-Schlägt ein Schritt fehl, stoppt die Pipeline (roter Haken). Nur geprüfter Code ist auslieferbar.
+Schlägt ein Schritt fehl, stoppt die Pipeline (roter Haken). Nur geprüfter Code ist auslieferbar. Das Testkonzept steht in `docs/testkonzept.md`.
+
+## Tests ausführen
+| Zweck | Befehl |
+|---|---|
+| Alle schnellen Tests | `py -m pytest -v` |
+| Mit Testabdeckung | `py -m pytest --cov` (vorher `pip install pytest-cov`) |
+| Browser-Tests | `py -m pytest -m e2e -v` (vorher `pip install -r requirements-dev.txt` und `py -m playwright install chromium`) |
 
 | Phase des SDLC | Umsetzung |
 |---|---|
 | Anforderungen | Abschnitt "Anforderungen" |
 | Entwurf | Trennung in Spielregeln (`spiel.py`, `duell.py`), Oberfläche (`static`) und Schnittstelle (`server.py`) |
 | Umsetzung | Iterationen 0 bis 5 |
-| Test | Szenarien T1 bis T21, automatisiert in `tests/`, Browser-Test manuell |
+| Test | Szenarien T1 bis T60, vollständig automatisiert: Komponenten-, Schnittstellen- und Browser-Tests (99 Tests), siehe `docs/testkonzept.md` |
 | Auslieferung | Docker-Paket, optional Hosting auf Render |
 | Wartung | Neue Fragen als JSON-Datei, jede Änderung läuft durch die Pipeline |
 
@@ -84,7 +92,7 @@ Schlägt ein Schritt fehl, stoppt die Pipeline (roter Haken). Nur geprüfter Cod
 | T27 | Kategorie mit nur 1 Frage | wird im Spiel nicht angeboten |
 | T28 | Neue Kategorie | erscheint im Duell |
 | T29 | Leerer Fragenordner | wird mit Startfragen gefüllt |
-| T30 | Manuell/Browser: Frage eintippen, Liste, Löschen, HTML im Text | funktioniert, HTML wird nur als Text angezeigt |
+| T30 | Browser-Test (automatisiert): Frage eintippen, Liste, Löschen, HTML im Text | funktioniert, HTML wird nur als Text angezeigt |
 
 ## Backend: Fragen und Kategorien verwalten (Iteration 8)
 Das Backend besteht aus der Admin-Seite `/admin` (für Menschen) und einer Schnittstelle (für Programme). Alle Aufrufe brauchen den Header `X-Admin-Passwort`. Die Schnittstelle ist unter `/docs` dokumentiert.
@@ -113,7 +121,7 @@ Regeln: Eine Kategorie wird im Spiel angeboten, sobald sie mindestens 2 Fragen h
 | T46 | Kategorie wird während eines Duells gelöscht oder hat zu wenig Fragen | Spieler bekommt ein neues Angebot, Duell läuft weiter |
 | T47 | Neue Schnittstellen ohne Passwort | 401, nichts wird verändert |
 | T48 | Kategoriename mit Pfadangaben (`../`) | wird zu einem harmlosen Namen, nichts außerhalb des Fragenordners wird geschrieben |
-| T49 | Manuell/Browser: anlegen, Fragen eintragen, bearbeiten, umbenennen, löschen, spielen | funktioniert |
+| T49 | Browser-Test (automatisiert): anlegen, Fragen eintragen, bearbeiten, umbenennen, löschen, spielen | funktioniert |
 
 ## Globale Rangliste (Iteration 9)
 Die Rangliste gilt für **alle Spieler auf dem Server** und lässt sich nach Zeitraum filtern:
@@ -141,7 +149,10 @@ Die Rangliste gilt für **alle Spieler auf dem Server** und lässt sich nach Zei
 | T54 | Neustart des Servers | Verlauf bleibt erhalten |
 | T55 | Alte Rangliste-Datei ohne Verlauf | wird weiter gelesen |
 | T56 | Mehr als 5000 Duelle | Verlauf bleibt begrenzt, "Gesamt" zählt weiter alle |
-| T57 | Manuell/Browser: Reiter wechseln, Duell spielen | Zeilen filtern richtig, eigener Platz erscheint unter der Trennlinie |
+| T57 | Browser-Test (automatisiert): Reiter wechseln, Duell spielen | Zeilen filtern richtig, eigener Platz erscheint unter der Trennlinie |
+| T58 | Konsole (automatisiert): `h` bzw. `H` bei einer Eingabe | Hilfe wird angezeigt, danach wird erneut gefragt, Hilfe zählt nicht als Antwort |
+| T59 | Browser-Test (automatisiert): H, Esc, Hilfe-Knopf, Tippen im Namensfeld | Hilfe öffnet/schließt; im Eingabefeld löst H nichts aus |
+| T60 | Browser-Test (automatisiert): Zifferntasten im Duell | Ziffer wählt Kategorie bzw. Antwort; bei offener Hilfe wird sie ignoriert |
 
 ## Rangliste (Iteration 7)
 Nach jedem beendeten Duell werden Sieg, Unentschieden oder Niederlage und die richtigen Antworten beider Spieler eingetragen. Die Rangliste steht auf der Startseite und nach jedem Spiel unter dem Ergebnis, dazu die letzten 10 Duelle.
@@ -162,7 +173,7 @@ Nach jedem beendeten Duell werden Sieg, Unentschieden oder Niederlage und die ri
 | T37 | Server wird neu gestartet | Rangliste bleibt erhalten |
 | T38 | Defekte Rangliste-Datei | wird beiseitegelegt, Server startet |
 | T39 | Leerer oder zu langer Name | wird abgelehnt (Fehler 400) |
-| T40 | Manuell/Browser: Duell mit Sieger spielen | Rangliste und letzte Duelle erscheinen |
+| T40 | Browser-Test (automatisiert): Duell mit Sieger spielen | Rangliste und letzte Duelle erscheinen |
 
 ## Veröffentlichen mit Render (optional)
 1. Konto auf render.com, **New** → **Web Service**, GitHub-Repository `brainbusters` wählen.
@@ -203,3 +214,12 @@ Dann im Browser `http://127.0.0.1:8000/docs` öffnen: Dort kann man die Schnitts
 - [x] 7: Rangliste
 - [x] 8: Backend für Kategorien und Fragen (anlegen, ändern, löschen)
 - [x] 9: Globale Rangliste mit Zeiträumen und eigener Platzierung
+- [x] 10: Browser-Tests, Testabdeckung, Testkonzept
+
+## Steuerung
+
+| Taste | Wirkung |
+|---|---|
+| `H` | Steuerungshilfe öffnen/schließen (Webseite). In der Konsole: `h` bei jeder Eingabe |
+| `Esc` | Hilfe schließen |
+| `1` bis `4` | Antwort bzw. Kategorie wählen (die Nummer steht am Knopf) |

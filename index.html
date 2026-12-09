@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BrainBusters</title>
+<style>
+  :root { --bg:#14122b; --card:#1f1c3d; --text:#f4f2ff; --muted:#a29fc8; --accent:#ffb400; --ok:#3ddc97; --bad:#ff5d73; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+  main { max-width:480px; margin:0 auto; padding:16px; }
+  h1 { text-align:center; letter-spacing:1px; margin:24px 0 4px; }
+  h1 span { color:var(--accent); }
+  .sub { text-align:center; color:var(--muted); margin:0 0 24px; }
+  .card { background:var(--card); border-radius:16px; padding:20px; margin-bottom:16px; }
+  button, input { font:inherit; border-radius:12px; border:0; padding:14px 16px; width:100%; }
+  input { background:#2a2650; color:var(--text); margin-bottom:12px; }
+  input::placeholder { color:var(--muted); }
+  button { background:var(--accent); color:#1a1400; font-weight:700; cursor:pointer; margin-bottom:10px; }
+  button.second { background:#2f2b5c; color:var(--text); }
+  button:disabled { opacity:.5; cursor:default; }
+  .hidden { display:none; }
+  .scorebar { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .scorebar div { flex:1; text-align:center; }
+  .scorebar b { display:block; font-size:2rem; color:var(--accent); }
+  .muted { color:var(--muted); text-align:center; }
+  .code { font-size:2.4rem; letter-spacing:6px; text-align:center; font-weight:800; color:var(--accent); margin:8px 0; }
+  .bar { height:8px; background:#2a2650; border-radius:4px; overflow:hidden; margin-bottom:16px; }
+  .bar i { display:block; height:100%; width:100%; background:var(--ok); }
+  .frage { font-size:1.2rem; margin:0 0 16px; line-height:1.4; }
+  .antwort { background:#2f2b5c; color:var(--text); text-align:left; }
+  .fehler { color:var(--bad); text-align:center; min-height:1.4em; }
+  h2 { font-size:1.1rem; margin:0 0 12px; text-align:center; }
+  table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  th { color:var(--muted); font-weight:400; font-size:.8rem; }
+  th, td { padding:6px 3px; text-align:center; }
+  td.name, th.name { text-align:left; word-break:break-word; }
+  tr.ich td { color:var(--accent); font-weight:700; }
+  ul.letzte { list-style:none; padding:0; margin:12px 0 0; font-size:.9rem; }
+  ul.letzte li { padding:6px 0; border-top:1px solid #2f2b5c; }
+  .klein { font-size:.8rem; }
+  .tabs { display:flex; gap:6px; margin-bottom:12px; }
+  .tab { flex:1; width:auto; margin:0; padding:8px 4px; font-size:.85rem; background:#2f2b5c; color:var(--text); font-weight:400; }
+  .tab.aktiv { background:var(--accent); color:#1a1400; font-weight:700; }
+  tr.trenner td { color:var(--muted); padding:0; line-height:.8; }
+  /* Nummern an den Knöpfen: zeigen, welche Taste zu welcher Antwort oder Kategorie gehört */
+  #inhalt { counter-reset: nr; }
+  #inhalt .antwort::before, #inhalt .kategorie::before { counter-increment: nr; content: counter(nr); display:inline-block;
+    min-width:1.7em; margin-right:10px; padding:1px 6px; border-radius:6px; background:rgba(255,255,255,.16);
+    font-size:.8rem; text-align:center; }
+  #inhalt .kategorie::before { background:rgba(0,0,0,.14); }
+  .linkknopf { width:auto; display:inline; background:none; color:var(--muted); text-decoration:underline;
+    padding:0; margin:0; font-weight:400; cursor:pointer; }
+  .overlay { position:fixed; inset:0; background:rgba(8,6,22,.82); display:flex; align-items:center;
+    justify-content:center; padding:16px; z-index:10; }
+  .overlay[hidden] { display:none; }
+  .overlay .panel { background:var(--card); border-radius:16px; padding:20px; max-width:460px; width:100%;
+    max-height:92vh; overflow:auto; box-shadow:0 8px 40px rgba(0,0,0,.5); }
+  .overlay h3 { font-size:.95rem; color:var(--accent); margin:16px 0 6px; }
+  .overlay ul { margin:0; padding-left:18px; font-size:.92rem; line-height:1.5; }
+  .tasten td { text-align:left; padding:5px 8px 5px 0; font-size:.92rem; }
+  .tasten td:first-child { white-space:nowrap; }
+  kbd { background:#2f2b5c; border:1px solid #433e7d; border-bottom-width:2px; border-radius:6px;
+    padding:1px 7px; font:inherit; font-size:.85rem; }
+  .ergebnis { font-size:1.6rem; text-align:center; font-weight:800; margin:8px 0 16px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>BRAIN<span>BUSTERS</span></h1>
+  <p class="sub">Das Quizduell für schlaue Köpfe</p>
+
+  <section id="start" class="card">
+    <input id="name" maxlength="20" placeholder="Dein Name" autocomplete="off">
+    <button id="btn-zufall">Gegen Zufallsgegner spielen</button>
+    <button id="btn-freund" class="second">Freund herausfordern</button>
+    <input id="code" maxlength="5" placeholder="Freund-Code eingeben" autocomplete="off">
+    <button id="btn-beitreten" class="second">Mit Code beitreten</button>
+  </section>
+
+  <section id="rang" class="card"></section>
+
+  <section id="spiel" class="hidden">
+    <div class="card scorebar">
+      <div><span id="n1"></span><b id="p1">0</b></div>
+      <div class="muted" id="rundeninfo"></div>
+      <div><span id="n2"></span><b id="p2">0</b></div>
+    </div>
+    <div class="card" id="inhalt"></div>
+  </section>
+
+  <p class="fehler" id="fehler" role="alert"></p>
+  <p class="muted"><button id="hilfe-knopf" class="linkknopf" type="button">Steuerung &amp; Hilfe (H)</button> &nbsp;·&nbsp; <a href="/admin" style="color:var(--muted)">Fragen verwalten</a></p>
+</main>
+
+<div id="hilfe" class="overlay" role="dialog" aria-modal="true" aria-labelledby="hilfe-titel" hidden>
+  <div class="panel">
+    <h2 id="hilfe-titel">Steuerung &amp; Hilfe</h2>
+    <h3>Tastatur</h3>
+    <table class="tasten">
+      <tr><td><kbd>H</kbd></td><td>Diese Hilfe öffnen und schließen</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Hilfe schließen</td></tr>
+      <tr><td><kbd>1</kbd> bis <kbd>4</kbd></td><td>Antwort wählen (die Nummer steht am Knopf)</td></tr>
+      <tr><td><kbd>1</kbd> bis <kbd>3</kbd></td><td>Kategorie wählen</td></tr>
+      <tr><td><kbd>Tab</kbd> <kbd>Enter</kbd></td><td>Knöpfe anspringen und auslösen</td></tr>
+    </table>
+    <p class="muted klein">In Eingabefeldern (Name, Code) wird nur getippt, dort öffnet <kbd>H</kbd> die Hilfe nicht.</p>
+    <h3>Spielablauf</h3>
+    <ul>
+      <li>Fordere einen Freund mit dem Code heraus oder spiele gegen einen Zufallsgegner.</li>
+      <li>Ein Duell hat 3 Runden mit je 2 Fragen. Abwechselnd wählt ein Spieler die Kategorie, beide beantworten dieselben Fragen.</li>
+      <li>Pro Frage hast du 20 Sekunden. Keine Antwort zählt als falsch. Die Zeit läuft auch bei geöffneter Hilfe weiter.</li>
+      <li>Rangliste: Sieg 3 Punkte, Unentschieden 1 Punkt, Niederlage 0 Punkte.</li>
+      <li>Lädst du die Seite neu, geht das Spiel im selben Browser-Tab weiter.</li>
+    </ul>
+    <button id="hilfe-zu" type="button" style="margin-top:16px">Schließen</button>
+  </div>
+</div>
+
+<script>
+const ZEIT = 20;           // Sekunden pro Frage
+const $ = id => document.getElementById(id);
+const S = { id: null, name: null, key: null, fragen: [], idx: 0, antworten: [], poll: null, timer: null };
+
+function merke(wert) {
+  try { wert ? sessionStorage.setItem("bb", JSON.stringify(wert)) : sessionStorage.removeItem("bb"); } catch (e) {}
+}
+function gemerkt() {
+  try { return JSON.parse(sessionStorage.getItem("bb")); } catch (e) { return null; }
+}
+
+async function api(pfad, body) {
+  const antwort = await fetch(pfad, body ? { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body) } : {});
+  const daten = await antwort.json().catch(() => ({}));
+  if (!antwort.ok) throw new Error(daten.detail || "Etwas ist schiefgegangen.");
+  return daten;
+}
+
+function zeigeFehler(text) { $("fehler").textContent = text || ""; }
+
+function el(tag, text, klasse) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;     // textContent: Namen können kein HTML einschleusen
+  if (klasse) e.className = klasse;
+  return e;
+}
+function inhaltLeeren() { clearInterval(S.timer); $("inhalt").replaceChildren(); return $("inhalt"); }
+
+const ZEITRAEUME = [["gesamt", "Gesamt"], ["monat", "30 Tage"], ["woche", "7 Tage"], ["tag", "24 Std"]];
+const MEDAILLEN = { 1: "🥇", 2: "🥈", 3: "🥉" };
+
+async function zeigeRangliste(box, eigener, zeitraum = "gesamt") {
+  try {
+    const frage = `/rangliste?zeitraum=${zeitraum}` + (eigener ? `&name=${encodeURIComponent(eigener)}` : "");
+    const d = await api(frage);
+    box.replaceChildren(el("h2", "🏆 Globale Rangliste"));
+    const reiter = el("div", undefined, "tabs");
+    ZEITRAEUME.forEach(([schluessel, text]) => {
+      const b = el("button", text, schluessel === zeitraum ? "tab aktiv" : "tab");
+      b.onclick = () => zeigeRangliste(box, eigener, schluessel);
+      reiter.append(b);
+    });
+    box.append(reiter);
+    if (!d.tabelle.length) {
+      box.append(el("p", zeitraum === "gesamt" ? "Noch keine Spiele. Sei der Erste im Ranking!" : "In diesem Zeitraum wurde noch nicht gespielt.", "muted"));
+      return;
+    }
+    const tabelle = el("table"), kopf = el("tr");
+    [["#", ""], ["Name", "name"], ["Sp", ""], ["S", ""], ["U", ""], ["N", ""], ["Richtig", ""], ["Pkt", ""]]
+      .forEach(([t, k]) => kopf.append(el("th", t, k)));
+    tabelle.append(kopf);
+    const zeile = (z) => {
+      const tr = el("tr", undefined, z.name === eigener ? "ich" : "");
+      [[MEDAILLEN[z.platz] || z.platz], [z.name, "name"], [z.spiele], [z.siege], [z.unentschieden], [z.niederlagen], [z.richtig], [z.punkte]]
+        .forEach(([t, k]) => tr.append(el("td", String(t), k)));
+      return tr;
+    };
+    d.tabelle.forEach(z => tabelle.append(zeile(z)));
+    if (d.ich && !d.tabelle.some(z => z.name === d.ich.name)) {        // eigener Platz außerhalb der Top-Liste
+      const trenner = el("tr", undefined, "trenner"), punkte = el("td", "⋮"); punkte.colSpan = 8; trenner.append(punkte);
+      tabelle.append(trenner, zeile(d.ich));
+    }
+    box.append(tabelle, el("p", `${d.anzahl} Spieler in dieser Wertung. Sp = Spiele, S = Siege, U = Unentschieden, N = Niederlagen, Richtig = richtige Antworten. Punkte: 3 pro Sieg, 1 pro Unentschieden.`, "muted klein"));
+    if (d.letzte.length) {
+      box.append(el("h2", "Letzte Duelle"));
+      const liste = el("ul", undefined, "letzte");
+      d.letzte.forEach(l => {
+        const [a, b] = l.spieler;
+        const ende = l.sieger === null ? "Unentschieden" : `${l.sieger} gewinnt`;
+        liste.append(el("li", `${a} ${l.punkte[a]} : ${l.punkte[b]} ${b}, ${ende}`));
+      });
+      box.append(liste);
+    }
+  } catch (e) { box.replaceChildren(el("p", "Die Rangliste ist gerade nicht erreichbar.", "muted")); }
+}
+
+function leseName() {
+  const name = $("name").value.trim();
+  if (!name) { zeigeFehler("Bitte gib zuerst deinen Namen ein."); return null; }
+  zeigeFehler();
+  return name;
+}
+
+async function starten(aktion) {
+  const name = leseName(); if (!name) return;
+  try {
+    const d = await aktion(name);
+    S.id = d.id; S.name = name; S.key = null;
+    merke({ id: S.id, name });
+    $("start").classList.add("hidden"); $("rang").classList.add("hidden"); $("spiel").classList.remove("hidden");
+    abfragen(); clearInterval(S.poll); S.poll = setInterval(abfragen, 2000);
+  } catch (e) { zeigeFehler(e.message); }
+}
+
+async function abfragen() {
+  try { zeichne(await api(`/duelle/${S.id}?name=${encodeURIComponent(S.name)}`)); zeigeFehler(); }
+  catch (e) { zeigeFehler(e.message); }
+}
+
+function zeichne(d) {
+  const gegner = d.spieler.find(n => n !== S.name) || "…";
+  $("n1").textContent = S.name; $("p1").textContent = d.punkte[S.name] ?? 0;
+  $("n2").textContent = gegner;  $("p2").textContent = d.punkte[gegner] ?? 0;
+  $("rundeninfo").textContent = d.phase === "wartet_auf_gegner" ? "" : `Runde ${Math.max(d.runde, 1)}/${d.runden_gesamt}`;
+
+  if (d.phase === "antworten" && !d.schon_geantwortet) {
+    const key = `${d.id}-${d.runde}`;
+    if (S.key !== key) { S.key = key; S.fragen = d.fragen; S.idx = 0; S.antworten = []; frageZeigen(d.kategorie); }
+    return;
+  }
+  S.key = null;
+  const box = inhaltLeeren();
+  if (d.phase === "wartet_auf_gegner") {
+    box.append(el("p", "Schick diesen Code an deinen Freund:", "muted"), el("div", d.id, "code"),
+               el("p", "Warte auf Gegner …", "muted"));
+  } else if (d.phase === "kategorie_waehlen") {
+    if (d.optionen) {
+      box.append(el("p", "Wähle eine Kategorie:", "muted"));
+      d.optionen.forEach(k => {
+        const schoen = k.replace(/[-_]/g, " "), b = el("button", schoen.charAt(0).toUpperCase() + schoen.slice(1), "kategorie");
+        b.onclick = async () => { b.disabled = true; try { await api(`/duelle/${S.id}/kategorie`, { name: S.name, kategorie: k }); abfragen(); } catch (e) { zeigeFehler(e.message); b.disabled = false; } };
+        box.append(b);
+      });
+    } else box.append(el("p", `${d.am_zug} wählt eine Kategorie …`, "muted"));
+  } else if (d.phase === "antworten") {
+    box.append(el("p", `Warte auf ${gegner} …`, "muted"));
+  } else if (d.phase === "beendet") {
+    clearInterval(S.poll); merke(null);
+    const text = d.sieger === null ? "Unentschieden!" : d.sieger === S.name ? "Du hast gewonnen! 🎉" : `${d.sieger} gewinnt.`;
+    const b = el("button", "Neues Spiel"); b.onclick = () => location.reload();
+    const stand = `${S.name} ${d.punkte[S.name]} : ${d.punkte[gegner]} ${gegner}`;
+    const rang = el("div");
+    box.append(el("div", text, "ergebnis"), el("p", `Endstand: ${stand}`, "muted"), b, rang);
+    zeigeRangliste(rang, S.name);
+  }
+}
+
+function frageZeigen(kategorie) {
+  const f = S.fragen[S.idx], box = inhaltLeeren();
+  const balken = el("div", undefined, "bar"), fuell = el("i"); balken.append(fuell);
+  box.append(el("p", `${kategorie.toUpperCase()} · Frage ${S.idx + 1}/${S.fragen.length}`, "muted"), balken, el("p", f.frage, "frage"));
+  const ende = Date.now() + ZEIT * 1000;
+  let fertig = false;
+  const weiter = wahl => {
+    if (fertig) return; fertig = true; clearInterval(S.timer);
+    S.antworten.push(wahl); S.idx++;
+    S.idx < S.fragen.length ? frageZeigen(kategorie) : senden();
+  };
+  f.antworten.forEach((text, i) => { const b = el("button", text, "antwort"); b.onclick = () => weiter(i); box.append(b); });
+  S.timer = setInterval(() => {
+    const rest = ende - Date.now();
+    fuell.style.width = Math.max(0, rest / (ZEIT * 10)) + "%";
+    if (rest <= 0) weiter(-1);                        // Zeit abgelaufen: zählt als falsch
+  }, 100);
+}
+
+async function senden() {
+  inhaltLeeren().append(el("p", "Antworten werden gesendet …", "muted"));
+  try { await api(`/duelle/${S.id}/antworten`, { name: S.name, antworten: S.antworten }); abfragen(); }
+  catch (e) { zeigeFehler(e.message); }
+}
+
+$("btn-zufall").onclick = () => starten(name => api("/duelle/zufall", { name }));
+$("btn-freund").onclick = () => starten(name => api("/duelle/freund", { name }));
+$("btn-beitreten").onclick = () => {
+  const code = $("code").value.trim().toUpperCase();
+  if (!code) { zeigeFehler("Bitte gib den Code deines Freundes ein."); return; }
+  starten(name => api("/duelle/beitreten", { name, code }));
+};
+
+zeigeRangliste($("rang"));
+// --- Steuerungshilfe und Tastatur ------------------------------------------------------------
+const hilfe = $("hilfe");
+let hilfeVorher = null;
+
+function oeffneHilfe() { hilfeVorher = document.activeElement; hilfe.hidden = false; $("hilfe-zu").focus(); }
+function schliesseHilfe() {
+  if (hilfe.hidden) return;
+  hilfe.hidden = true;
+  if (hilfeVorher && hilfeVorher.focus) hilfeVorher.focus();    // Fokus zurück, wo er vorher war
+  hilfeVorher = null;
+}
+$("hilfe-knopf").onclick = oeffneHilfe;
+$("hilfe-zu").onclick = schliesseHilfe;
+hilfe.addEventListener("click", e => { if (e.target === hilfe) schliesseHilfe(); });   // Klick neben das Fenster
+
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;      // Tastenkombinationen des Browsers nicht stören
+  if (e.key === "Escape") { schliesseHilfe(); return; }
+  if (hilfe.hidden === false && e.key === "Tab") { e.preventDefault(); $("hilfe-zu").focus(); return; }   // Fokus bleibt im Fenster
+  const feld = document.activeElement;
+  if (feld && /^(INPUT|TEXTAREA|SELECT)$/.test(feld.tagName)) return;                  // beim Tippen nichts auslösen
+  if (e.key.toLowerCase() === "h") { e.preventDefault(); hilfe.hidden ? oeffneHilfe() : schliesseHilfe(); return; }
+  if (!hilfe.hidden || !/^[1-9]$/.test(e.key)) return;
+  const ziel = document.querySelectorAll("#inhalt .antwort, #inhalt .kategorie")[Number(e.key) - 1];
+  if (ziel && !ziel.disabled) { e.preventDefault(); ziel.click(); }                    // Zifferntaste = Knopf mit dieser Nummer
+});
+
+const alt = gemerkt();                                 // Seite neu geladen: Spiel fortsetzen
+if (alt) { $("name").value = alt.name; starten(() => Promise.resolve({ id: alt.id })); }
+</script>
+</body>
+</html>
