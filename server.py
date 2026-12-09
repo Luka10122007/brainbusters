@@ -83,8 +83,9 @@ def zufall(daten: Name):
 
 
 @app.get("/rangliste")
-def rangliste():
-    return halle.rangliste.ansicht()
+def rangliste(zeitraum: str = "gesamt", name: str | None = None):
+    """Globale Rangliste. zeitraum: gesamt, monat (30 Tage), woche (7 Tage) oder tag (24 Stunden)."""
+    return _ausfuehren(lambda: halle.rangliste.ansicht(zeitraum, name))
 
 
 @app.get("/duelle/{duell_id}")

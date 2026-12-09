@@ -115,6 +115,34 @@ Regeln: Eine Kategorie wird im Spiel angeboten, sobald sie mindestens 2 Fragen h
 | T48 | Kategoriename mit Pfadangaben (`../`) | wird zu einem harmlosen Namen, nichts außerhalb des Fragenordners wird geschrieben |
 | T49 | Manuell/Browser: anlegen, Fragen eintragen, bearbeiten, umbenennen, löschen, spielen | funktioniert |
 
+## Globale Rangliste (Iteration 9)
+Die Rangliste gilt für **alle Spieler auf dem Server** und lässt sich nach Zeitraum filtern:
+
+| Reiter | Zeitraum (gleitend) | `zeitraum=` |
+|---|---|---|
+| Gesamt | seit Beginn | `gesamt` |
+| 30 Tage | letzte 30 Tage | `monat` |
+| 7 Tage | letzte 7 Tage | `woche` |
+| 24 Std | letzte 24 Stunden | `tag` |
+
+- Die Top 20 werden angezeigt, die Plätze 1 bis 3 mit Medaille.
+- Wer nicht in den Top 20 steht, sieht seine **eigene Platzierung** unter einer Trennlinie.
+- Schnittstelle: `GET /rangliste?zeitraum=woche&name=Anna` liefert Tabelle, eigene Zeile, Spielerzahl und letzte Duelle.
+- Für die Zeiträume werden die letzten 5000 beendeten Duelle mit Zeitstempel gemerkt. "Gesamt" zählt immer alle. Ältere Rangliste-Dateien ohne Zeitstempel funktionieren weiter, ihre alten Duelle zählen nur bei "Gesamt".
+- **Grenze:** "Global" heißt hier: alle Spieler **dieses** Servers. Ohne Spieler-Konten kann jemand unter einem fremden Namen spielen. Für eine wirklich vertrauenswürdige Rangliste wären Konten mit Passwort der nächste Schritt.
+
+### Testszenarien (Iteration 9)
+| Nr. | Szenario | Erwartung |
+|-----|----------|-----------|
+| T50 | Duelle vor 40 Tagen, 7 Tagen und heute | jeder Zeitraum zählt nur seine Duelle (die Uhr wird im Test gesteuert) |
+| T51 | Siege und Niederlagen pro Zeitraum | Zähler stimmen |
+| T52 | Unbekannter Zeitraum | wird abgelehnt (Fehler 400) |
+| T53 | Spieler außerhalb der Top-Liste | eigener Platz wird mitgeliefert |
+| T54 | Neustart des Servers | Verlauf bleibt erhalten |
+| T55 | Alte Rangliste-Datei ohne Verlauf | wird weiter gelesen |
+| T56 | Mehr als 5000 Duelle | Verlauf bleibt begrenzt, "Gesamt" zählt weiter alle |
+| T57 | Manuell/Browser: Reiter wechseln, Duell spielen | Zeilen filtern richtig, eigener Platz erscheint unter der Trennlinie |
+
 ## Rangliste (Iteration 7)
 Nach jedem beendeten Duell werden Sieg, Unentschieden oder Niederlage und die richtigen Antworten beider Spieler eingetragen. Die Rangliste steht auf der Startseite und nach jedem Spiel unter dem Ergebnis, dazu die letzten 10 Duelle.
 - **Punkte:** 3 pro Sieg, 1 pro Unentschieden, 0 pro Niederlage
@@ -174,3 +202,4 @@ Dann im Browser `http://127.0.0.1:8000/docs` öffnen: Dort kann man die Schnitts
 - [x] 6: Fragen über die Webseite verwalten
 - [x] 7: Rangliste
 - [x] 8: Backend für Kategorien und Fragen (anlegen, ändern, löschen)
+- [x] 9: Globale Rangliste mit Zeiträumen und eigener Platzierung

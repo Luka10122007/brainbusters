@@ -60,7 +60,8 @@ def test_startseite_wird_ausgeliefert():
 
 def test_rangliste_ueber_die_api():
     client = neuer_client()
-    assert client.get("/rangliste").json() == {"tabelle": [], "letzte": []}
+    leer = client.get("/rangliste").json()
+    assert leer == {"zeitraum": "gesamt", "tabelle": [], "anzahl": 0, "letzte": [], "ich": None}
     code = client.post("/duelle/freund", json={"name": "Anna"}).json()["id"]
     client.post("/duelle/beitreten", json={"code": code, "name": "Ben"})
     for _ in range(3):
@@ -78,3 +79,19 @@ def test_ungueltiger_name_gibt_400():
     client = neuer_client()
     assert client.post("/duelle/freund", json={"name": ""}).status_code == 400
     assert client.post("/duelle/zufall", json={"name": "x" * 50}).status_code == 400
+
+
+def test_rangliste_zeitraum_und_eigene_platzierung_ueber_die_api():
+    client = neuer_client()
+    code = client.post("/duelle/freund", json={"name": "Anna"}).json()["id"]
+    client.post("/duelle/beitreten", json={"code": code, "name": "Ben"})
+    for _ in range(3):
+        am_zug = client.get(f"/duelle/{code}", params={"name": "Anna"}).json()["am_zug"]
+        auswahl = client.get(f"/duelle/{code}", params={"name": am_zug}).json()["optionen"][0]
+        client.post(f"/duelle/{code}/kategorie", json={"name": am_zug, "kategorie": auswahl})
+        for name in ("Anna", "Ben"):
+            client.post(f"/duelle/{code}/antworten", json={"name": name, "antworten": [0, 0]})
+    woche = client.get("/rangliste", params={"zeitraum": "woche", "name": "Ben"}).json()
+    assert woche["zeitraum"] == "woche" and woche["anzahl"] == 2 and woche["ich"]["name"] == "Ben"
+    assert client.get("/rangliste", params={"zeitraum": "tag", "name": "Niemand"}).json()["ich"] is None
+    assert client.get("/rangliste", params={"zeitraum": "jahr"}).status_code == 400

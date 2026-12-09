@@ -39,6 +39,10 @@
   ul.letzte { list-style:none; padding:0; margin:12px 0 0; font-size:.9rem; }
   ul.letzte li { padding:6px 0; border-top:1px solid #2f2b5c; }
   .klein { font-size:.8rem; }
+  .tabs { display:flex; gap:6px; margin-bottom:12px; }
+  .tab { flex:1; width:auto; margin:0; padding:8px 4px; font-size:.85rem; background:#2f2b5c; color:var(--text); font-weight:400; }
+  .tab.aktiv { background:var(--accent); color:#1a1400; font-weight:700; }
+  tr.trenner td { color:var(--muted); padding:0; line-height:.8; }
   .ergebnis { font-size:1.6rem; text-align:center; font-weight:800; margin:8px 0 16px; }
 </style>
 </head>
@@ -100,22 +104,41 @@ function el(tag, text, klasse) {
 }
 function inhaltLeeren() { clearInterval(S.timer); $("inhalt").replaceChildren(); return $("inhalt"); }
 
-async function zeigeRangliste(box, eigener) {
+const ZEITRAEUME = [["gesamt", "Gesamt"], ["monat", "30 Tage"], ["woche", "7 Tage"], ["tag", "24 Std"]];
+const MEDAILLEN = { 1: "🥇", 2: "🥈", 3: "🥉" };
+
+async function zeigeRangliste(box, eigener, zeitraum = "gesamt") {
   try {
-    const d = await api("/rangliste");
-    box.replaceChildren(el("h2", "🏆 Rangliste"));
-    if (!d.tabelle.length) { box.append(el("p", "Noch keine Spiele. Sei der Erste im Ranking!", "muted")); return; }
+    const frage = `/rangliste?zeitraum=${zeitraum}` + (eigener ? `&name=${encodeURIComponent(eigener)}` : "");
+    const d = await api(frage);
+    box.replaceChildren(el("h2", "🏆 Globale Rangliste"));
+    const reiter = el("div", undefined, "tabs");
+    ZEITRAEUME.forEach(([schluessel, text]) => {
+      const b = el("button", text, schluessel === zeitraum ? "tab aktiv" : "tab");
+      b.onclick = () => zeigeRangliste(box, eigener, schluessel);
+      reiter.append(b);
+    });
+    box.append(reiter);
+    if (!d.tabelle.length) {
+      box.append(el("p", zeitraum === "gesamt" ? "Noch keine Spiele. Sei der Erste im Ranking!" : "In diesem Zeitraum wurde noch nicht gespielt.", "muted"));
+      return;
+    }
     const tabelle = el("table"), kopf = el("tr");
     [["#", ""], ["Name", "name"], ["Sp", ""], ["S", ""], ["U", ""], ["N", ""], ["Richtig", ""], ["Pkt", ""]]
       .forEach(([t, k]) => kopf.append(el("th", t, k)));
     tabelle.append(kopf);
-    d.tabelle.forEach(z => {
-      const zeile = el("tr", undefined, z.name === eigener ? "ich" : "");
-      [[z.platz], [z.name, "name"], [z.spiele], [z.siege], [z.unentschieden], [z.niederlagen], [z.richtig], [z.punkte]]
-        .forEach(([t, k]) => zeile.append(el("td", String(t), k)));
-      tabelle.append(zeile);
-    });
-    box.append(tabelle, el("p", "Sp = Spiele, S = Siege, U = Unentschieden, N = Niederlagen, Richtig = richtige Antworten. Punkte: 3 pro Sieg, 1 pro Unentschieden.", "muted klein"));
+    const zeile = (z) => {
+      const tr = el("tr", undefined, z.name === eigener ? "ich" : "");
+      [[MEDAILLEN[z.platz] || z.platz], [z.name, "name"], [z.spiele], [z.siege], [z.unentschieden], [z.niederlagen], [z.richtig], [z.punkte]]
+        .forEach(([t, k]) => tr.append(el("td", String(t), k)));
+      return tr;
+    };
+    d.tabelle.forEach(z => tabelle.append(zeile(z)));
+    if (d.ich && !d.tabelle.some(z => z.name === d.ich.name)) {        // eigener Platz außerhalb der Top-Liste
+      const trenner = el("tr", undefined, "trenner"), punkte = el("td", "⋮"); punkte.colSpan = 8; trenner.append(punkte);
+      tabelle.append(trenner, zeile(d.ich));
+    }
+    box.append(tabelle, el("p", `${d.anzahl} Spieler in dieser Wertung. Sp = Spiele, S = Siege, U = Unentschieden, N = Niederlagen, Richtig = richtige Antworten. Punkte: 3 pro Sieg, 1 pro Unentschieden.`, "muted klein"));
     if (d.letzte.length) {
       box.append(el("h2", "Letzte Duelle"));
       const liste = el("ul", undefined, "letzte");

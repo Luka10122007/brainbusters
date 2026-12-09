@@ -100,3 +100,97 @@ def test_ungueltige_namen_werden_abgelehnt(name):
 
 def test_name_wird_von_leerzeichen_befreit():
     assert pruefe_name("  Anna ") == "Anna"
+
+
+# --- Zeiträume und eigene Platzierung (globale Rangliste) -----------------------------
+
+TAG = 86400
+
+
+class Uhr:
+    """Eine Uhr, die wir in Tests selbst vorstellen können."""
+    def __init__(self, start=1_000_000):
+        self.jetzt = start
+
+    def __call__(self):
+        return self.jetzt
+
+
+def halle_mit_uhr(uhr, datei=None):
+    return Spielhalle(KATEGORIEN, Rangliste(datei, uhr=uhr))
+
+
+def test_zeitraeume_zaehlen_nur_duelle_im_zeitraum():
+    uhr = Uhr()
+    halle = halle_mit_uhr(uhr)
+    spiele_duell(halle, "Alt", "Ben", True, False)          # vor 40 Tagen
+    uhr.jetzt += 33 * TAG
+    spiele_duell(halle, "Mittel", "Ben", True, False)       # vor 7 Tagen minus eine Stunde
+    uhr.jetzt += 7 * TAG - 3600
+    spiele_duell(halle, "Neu", "Ben", True, False)          # gerade eben
+    r = halle.rangliste
+    namen = lambda zeitraum: sorted(z["name"] for z in r.tabelle(zeitraum))
+    assert namen("gesamt") == ["Alt", "Ben", "Mittel", "Neu"]
+    assert namen("monat") == ["Ben", "Mittel", "Neu"]
+    assert namen("woche") == ["Ben", "Mittel", "Neu"]
+    uhr.jetzt += 2 * 3600                                   # "Mittel" fällt aus den 7 Tagen
+    assert namen("woche") == ["Ben", "Neu"]
+    assert namen("tag") == ["Ben", "Neu"]                   # das letzte Duell ist erst 2 Stunden her
+    uhr.jetzt += 23 * 3600                                  # jetzt sind es 25 Stunden
+    assert namen("tag") == []
+    uhr.jetzt += 31 * TAG
+    assert namen("monat") == [] and namen("gesamt") == ["Alt", "Ben", "Mittel", "Neu"]
+
+
+def test_zeitraum_zaehler_stimmen():
+    uhr = Uhr()
+    halle = halle_mit_uhr(uhr)
+    spiele_duell(halle, "Anna", "Ben", True, False)
+    uhr.jetzt += 10 * TAG
+    spiele_duell(halle, "Ben", "Anna", True, False)
+    monat = {z["name"]: z for z in halle.rangliste.tabelle("monat")}
+    woche = {z["name"]: z for z in halle.rangliste.tabelle("woche")}
+    assert (monat["Anna"]["siege"], monat["Anna"]["niederlagen"], monat["Anna"]["punkte"]) == (1, 1, 3)
+    assert (woche["Ben"]["siege"], woche["Ben"]["spiele"], woche["Anna"]["niederlagen"]) == (1, 1, 1)
+
+
+def test_unbekannter_zeitraum_wird_abgelehnt():
+    with pytest.raises(ValueError):
+        Rangliste().tabelle("jahr")
+
+
+def test_eigene_platzierung_auch_ausserhalb_der_top_liste():
+    halle = Spielhalle(KATEGORIEN)
+    for i in range(4):
+        spiele_duell(halle, f"Spieler{i}", "Verlierer", True, False)
+    ansicht = halle.rangliste.ansicht(name="Verlierer", limit=3)
+    assert len(ansicht["tabelle"]) == 3 and ansicht["anzahl"] == 5
+    assert ansicht["ich"]["platz"] == 5 and ansicht["ich"]["niederlagen"] == 4
+    assert halle.rangliste.ansicht(name="Unbekannt")["ich"] is None
+    assert halle.rangliste.ansicht()["ich"] is None
+
+
+def test_verlauf_bleibt_nach_neustart_erhalten(tmp_path):
+    uhr, datei = Uhr(), tmp_path / "rangliste.json"
+    spiele_duell(halle_mit_uhr(uhr, datei), "Anna", "Ben", True, False)
+    neu = Rangliste(datei, uhr=uhr)
+    assert [z["name"] for z in neu.tabelle("woche")] == ["Anna", "Ben"]
+
+
+def test_aeltere_datei_ohne_verlauf_wird_weiter_gelesen(tmp_path):
+    datei = tmp_path / "rangliste.json"
+    alt = {"spieler": {"Anna": {"spiele": 1, "siege": 1, "unentschieden": 0, "niederlagen": 0, "richtig": 4}}, "letzte": []}
+    datei.write_text(json.dumps(alt), encoding="utf-8")
+    r = Rangliste(datei)
+    assert r.tabelle("gesamt")[0]["name"] == "Anna" and r.tabelle("woche") == []
+
+
+def test_verlauf_ist_begrenzt(monkeypatch):
+    import rangliste
+    monkeypatch.setattr(rangliste, "MAX_VERLAUF", 3)
+    halle = Spielhalle(KATEGORIEN)
+    for _ in range(5):
+        spiele_duell(halle, "Anna", "Ben", True, False)
+    assert len(halle.rangliste.verlauf) == 3
+    assert zeile(halle.rangliste, "Anna")["spiele"] == 5       # "gesamt" zählt trotzdem alle
+    assert halle.rangliste.tabelle("monat")[0]["spiele"] == 3
