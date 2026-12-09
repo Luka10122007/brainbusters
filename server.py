@@ -11,6 +11,7 @@ import fragenbank
 from duell import Spielhalle
 from quiz import lade_kategorien
 from rangliste import Rangliste
+from spiel import FRAGEN_PRO_RUNDE
 
 VORLAGE = Path(__file__).parent / "fragen"
 # Wo die Fragen liegen: normalerweise im Ordner "fragen", per Umgebungsvariable änderbar
@@ -111,6 +112,19 @@ class NeueFrage(BaseModel):
     richtig: int | None = None
 
 
+class FrageAendern(NeueFrage):
+    alte_frage: str
+
+
+class KategorieName(BaseModel):
+    name: str
+
+
+class KategorieUmbenennen(BaseModel):
+    name: str
+    neuer_name: str
+
+
 class FrageLoeschen(BaseModel):
     kategorie: str
     frage: str
@@ -136,4 +150,37 @@ def frage_hinzufuegen(daten: NeueFrage):
 @app.post("/admin/fragen/loeschen", dependencies=[Depends(nur_admin)])
 def frage_loeschen(daten: FrageLoeschen):
     _ausfuehren(lambda: fragenbank.loesche(halle.kategorien, FRAGEN_ORDNER, daten.kategorie, daten.frage))
+    return {"ok": True}
+
+
+@app.post("/admin/fragen/aendern", dependencies=[Depends(nur_admin)])
+def frage_aendern(daten: FrageAendern):
+    _ausfuehren(lambda: fragenbank.aendere_frage(
+        halle.kategorien, FRAGEN_ORDNER, daten.kategorie, daten.alte_frage,
+        daten.frage, daten.antworten, daten.richtig))
+    return {"ok": True}
+
+
+@app.get("/admin/kategorien", dependencies=[Depends(nur_admin)])
+def kategorien_anzeigen():
+    return [{"name": name, "anzahl": len(fragen), "spielbar": len(fragen) >= FRAGEN_PRO_RUNDE}
+            for name, fragen in halle.kategorien.items()]
+
+
+@app.post("/admin/kategorien", dependencies=[Depends(nur_admin)])
+def kategorie_anlegen(daten: KategorieName):
+    name = _ausfuehren(lambda: fragenbank.lege_kategorie_an(halle.kategorien, FRAGEN_ORDNER, daten.name))
+    return {"ok": True, "kategorie": name}
+
+
+@app.post("/admin/kategorien/umbenennen", dependencies=[Depends(nur_admin)])
+def kategorie_umbenennen(daten: KategorieUmbenennen):
+    name = _ausfuehren(lambda: fragenbank.benenne_kategorie_um(
+        halle.kategorien, FRAGEN_ORDNER, daten.name, daten.neuer_name))
+    return {"ok": True, "kategorie": name}
+
+
+@app.post("/admin/kategorien/loeschen", dependencies=[Depends(nur_admin)])
+def kategorie_loeschen(daten: KategorieName):
+    _ausfuehren(lambda: fragenbank.loesche_kategorie(halle.kategorien, FRAGEN_ORDNER, daten.name))
     return {"ok": True}

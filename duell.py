@@ -57,8 +57,13 @@ class Duell:
     def optionen(self):
         """Bis zu 3 Kategorien zur Auswahl, pro Runde fest."""
         if self.angebot is None:
-            self.angebot = random.sample(self.offen, min(3, len(self.offen)))
+            verfuegbar = [k for k in self.offen if self._spielbar(k)]
+            self.angebot = random.sample(verfuegbar, min(3, len(verfuegbar)))
         return self.angebot
+
+    def _spielbar(self, kategorie):
+        """Eine Kategorie braucht genug Fragen. Sie kann inzwischen gelöscht oder umbenannt sein."""
+        return len(self.kategorien.get(kategorie, [])) >= FRAGEN_PRO_RUNDE
 
     # --- Aktionen ----------------------------------------------------
     def waehle_kategorie(self, name, kategorie):
@@ -68,6 +73,9 @@ class Duell:
             raise ValueError("Du bist nicht an der Reihe.")
         if kategorie not in self.optionen():
             raise ValueError("Diese Kategorie steht nicht zur Auswahl.")
+        if not self._spielbar(kategorie):
+            self.angebot = None  # neues Angebot, sobald der Spieler es erneut abruft
+            raise ValueError("Diese Kategorie ist gerade nicht verfügbar. Bitte wähle neu.")
         self.offen.remove(kategorie)
         fragen = [mische_antworten(f) for f in waehle_fragen(self.kategorien[kategorie])]
         self.runden.append({"kategorie": kategorie, "fragen": fragen, "antworten": {}})

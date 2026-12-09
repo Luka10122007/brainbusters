@@ -80,11 +80,40 @@ Schlägt ein Schritt fehl, stoppt die Pipeline (roter Haken). Nur geprüfter Cod
 | T23 | Frage mit fehlenden/doppelten Antworten, ohne Lösung, zu lang | wird abgelehnt |
 | T24 | Gültige Frage speichern | in Datei und sofort im Spiel |
 | T25 | Dieselbe Frage nochmals | wird abgelehnt |
-| T26 | Löschen unter 2 Fragen pro Kategorie | wird abgelehnt |
+| T26 | Alle Fragen einer Kategorie löschen | erlaubt, die Kategorie bleibt, wird aber nicht angeboten (T27) |
 | T27 | Kategorie mit nur 1 Frage | wird im Spiel nicht angeboten |
 | T28 | Neue Kategorie | erscheint im Duell |
 | T29 | Leerer Fragenordner | wird mit Startfragen gefüllt |
 | T30 | Manuell/Browser: Frage eintippen, Liste, Löschen, HTML im Text | funktioniert, HTML wird nur als Text angezeigt |
+
+## Backend: Fragen und Kategorien verwalten (Iteration 8)
+Das Backend besteht aus der Admin-Seite `/admin` (für Menschen) und einer Schnittstelle (für Programme). Alle Aufrufe brauchen den Header `X-Admin-Passwort`. Die Schnittstelle ist unter `/docs` dokumentiert.
+
+| Aktion | Aufruf |
+|---|---|
+| Alle Kategorien mit Fragen lesen | `GET /admin/fragen` |
+| Kategorien mit Anzahl und Spielbarkeit lesen | `GET /admin/kategorien` |
+| Kategorie anlegen | `POST /admin/kategorien` mit `{"name": "Film"}` |
+| Kategorie umbenennen | `POST /admin/kategorien/umbenennen` mit `{"name": "film", "neuer_name": "Kino"}` |
+| Kategorie löschen (mit allen Fragen) | `POST /admin/kategorien/loeschen` mit `{"name": "kino"}` |
+| Frage anlegen | `POST /admin/fragen` mit `{"kategorie", "frage", "antworten": [4 Texte], "richtig": 0-3}` |
+| Frage ändern | `POST /admin/fragen/aendern`, wie oben plus `"alte_frage"` |
+| Frage löschen | `POST /admin/fragen/loeschen` mit `{"kategorie", "frage"}` |
+
+Regeln: Eine Kategorie wird im Spiel angeboten, sobald sie mindestens 2 Fragen hat. Kategorienamen werden zu Dateinamen (`Film & TV` wird `film-tv`), höchstens 30 Kategorien. Fragen brauchen 4 verschiedene Antworten und eine markierte Lösung. Läuft gerade ein Duell, während eine Kategorie gelöscht oder umbenannt wird, bekommt der Spieler ein neues Angebot. Löscht man mitten im Spiel alle Kategorien, kann dieses Duell nicht mehr weitergespielt werden.
+
+### Testszenarien (Iteration 8)
+| Nr. | Szenario | Erwartung |
+|-----|----------|-----------|
+| T41 | Kategorie anlegen, doppelt anlegen | angelegt, beim zweiten Mal abgelehnt |
+| T42 | Kategorie umbenennen | Fragen bleiben, Datei wird umbenannt, Zielname schon vergeben wird abgelehnt |
+| T43 | Kategorie löschen | Datei und Kategorie weg, unbekannte Kategorie gibt 404 |
+| T44 | Frage ändern | in Datei und im Spiel geändert, doppelter Text und ungültige Eingabe abgelehnt |
+| T45 | Neue Kategorie mit weniger als 2 Fragen | als "nicht spielbar" markiert, im Spiel nicht angeboten |
+| T46 | Kategorie wird während eines Duells gelöscht oder hat zu wenig Fragen | Spieler bekommt ein neues Angebot, Duell läuft weiter |
+| T47 | Neue Schnittstellen ohne Passwort | 401, nichts wird verändert |
+| T48 | Kategoriename mit Pfadangaben (`../`) | wird zu einem harmlosen Namen, nichts außerhalb des Fragenordners wird geschrieben |
+| T49 | Manuell/Browser: anlegen, Fragen eintragen, bearbeiten, umbenennen, löschen, spielen | funktioniert |
 
 ## Rangliste (Iteration 7)
 Nach jedem beendeten Duell werden Sieg, Unentschieden oder Niederlage und die richtigen Antworten beider Spieler eingetragen. Die Rangliste steht auf der Startseite und nach jedem Spiel unter dem Ergebnis, dazu die letzten 10 Duelle.
@@ -120,7 +149,7 @@ Hinweis: Der kostenlose Dienst schläft nach Inaktivität ein, der erste Aufruf 
 Dann im Browser `http://127.0.0.1:8000/docs` öffnen: Dort kann man die Schnittstelle ausprobieren.
 
 ## Neue Fragen hinzufügen
-**Über die Webseite (empfohlen):** `/admin` öffnen, mit dem Admin-Passwort anmelden, Kategorie, Frage und vier Antworten eintragen, richtige Antwort markieren, speichern. Die Frage ist sofort im Spiel. Eine neue Kategorie wird angeboten, sobald sie 2 Fragen hat. Gelöscht werden kann, solange mindestens 2 Fragen pro Kategorie bleiben.
+**Über die Webseite (empfohlen):** `/admin` öffnen, mit dem Admin-Passwort anmelden, Kategorie, Frage und vier Antworten eintragen, richtige Antwort markieren, speichern. Die Frage ist sofort im Spiel. Eine neue Kategorie wird angeboten, sobald sie 2 Fragen hat. Kategorien lassen sich anlegen, umbenennen und löschen, Fragen anlegen, bearbeiten und löschen (siehe Abschnitt Backend).
 
 **Passwort:** Zum Ausprobieren gilt `admin`. Im Internet unbedingt die Umgebungsvariable `ADMIN_PASSWORT` setzen (auf Render unter *Environment*).
 
@@ -144,3 +173,4 @@ Dann im Browser `http://127.0.0.1:8000/docs` öffnen: Dort kann man die Schnitts
 - [x] 5: Auslieferung über die Pipeline
 - [x] 6: Fragen über die Webseite verwalten
 - [x] 7: Rangliste
+- [x] 8: Backend für Kategorien und Fragen (anlegen, ändern, löschen)

@@ -6,7 +6,6 @@ import threading
 from pathlib import Path
 
 from quiz import pruefe_frage
-from spiel import FRAGEN_PRO_RUNDE
 
 MAX_KATEGORIEN = 30
 MAX_FRAGETEXT = 200
@@ -69,7 +68,7 @@ def fuege_hinzu(kategorien, ordner, kategorie, frage, antworten, richtig):
 
 
 def loesche(kategorien, ordner, kategorie, frage_text):
-    """Entfernt eine Frage. Pro Kategorie bleiben mindestens so viele, wie eine Runde braucht."""
+    """Entfernt eine Frage. Kategorien mit weniger als 2 Fragen werden im Spiel nicht angeboten."""
     with _sperre:
         if kategorie not in kategorien:
             raise KeyError("Kategorie nicht gefunden.")
@@ -77,10 +76,69 @@ def loesche(kategorien, ordner, kategorie, frage_text):
         treffer = [f for f in liste if f["frage"] == frage_text]
         if not treffer:
             raise KeyError("Frage nicht gefunden.")
-        if len(liste) - 1 < FRAGEN_PRO_RUNDE:
-            raise ValueError(f"Pro Kategorie müssen mindestens {FRAGEN_PRO_RUNDE} Fragen bleiben.")
         _schreibe(ordner, kategorie, [f for f in liste if f is not treffer[0]])
         liste.remove(treffer[0])
+
+
+def aendere_frage(kategorien, ordner, kategorie, alte_frage, frage, antworten, richtig):
+    """Ändert Text, Antworten und Lösung einer vorhandenen Frage."""
+    neu = bereinige_frage(frage, antworten, richtig)
+    with _sperre:
+        if kategorie not in kategorien:  # auch die Schreibweise "Rap" statt "rap" verstehen
+            try:
+                kategorie = kategorie_name(kategorie)
+            except ValueError:
+                pass
+        if kategorie not in kategorien:
+            raise KeyError("Kategorie nicht gefunden.")
+        liste = kategorien[kategorie]
+        stelle = next((i for i, f in enumerate(liste) if f["frage"] == alte_frage), None)
+        if stelle is None:
+            raise KeyError("Frage nicht gefunden.")
+        if any(i != stelle and f["frage"].lower() == neu["frage"].lower() for i, f in enumerate(liste)):
+            raise ValueError("Diese Frage gibt es in dieser Kategorie schon.")
+        geaendert = list(liste)
+        geaendert[stelle] = neu
+        _schreibe(ordner, kategorie, geaendert)
+        liste[stelle] = neu
+
+
+def lege_kategorie_an(kategorien, ordner, name):
+    """Legt eine leere Kategorie an. Sie wird im Spiel angeboten, sobald sie 2 Fragen hat."""
+    slug = kategorie_name(name)
+    with _sperre:
+        if slug in kategorien:
+            raise ValueError("Diese Kategorie gibt es schon.")
+        if len(kategorien) >= MAX_KATEGORIEN:
+            raise ValueError(f"Es sind höchstens {MAX_KATEGORIEN} Kategorien möglich.")
+        _schreibe(ordner, slug, [])
+        kategorien[slug] = []
+    return slug
+
+
+def benenne_kategorie_um(kategorien, ordner, alt, neu):
+    """Benennt eine Kategorie um. Die Fragen bleiben erhalten."""
+    slug = kategorie_name(neu)
+    with _sperre:
+        if alt not in kategorien:
+            raise KeyError("Kategorie nicht gefunden.")
+        if slug == alt:
+            return slug
+        if slug in kategorien:
+            raise ValueError("Diese Kategorie gibt es schon.")
+        _schreibe(ordner, slug, kategorien[alt])
+        (Path(ordner) / f"{alt}.json").unlink(missing_ok=True)
+        kategorien[slug] = kategorien.pop(alt)
+    return slug
+
+
+def loesche_kategorie(kategorien, ordner, name):
+    """Löscht eine Kategorie samt allen ihren Fragen."""
+    with _sperre:
+        if name not in kategorien:
+            raise KeyError("Kategorie nicht gefunden.")
+        (Path(ordner) / f"{name}.json").unlink(missing_ok=True)
+        del kategorien[name]
 
 
 def vorbereiten(ordner, vorlage):

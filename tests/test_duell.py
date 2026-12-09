@@ -100,3 +100,28 @@ def test_zeit_abgelaufen_zaehlt_als_falsch():
     duell.waehle_kategorie("Anna", duell.optionen()[0])
     duell.antworte("Anna", [-1, -1])
     assert duell.punkte()["Anna"] == 0
+
+
+def test_kategorie_waehrend_des_spiels_geloescht_oder_umbenannt():
+    kategorien = {"a": list(FRAGEN), "b": list(FRAGEN), "c": list(FRAGEN)}
+    duell = Duell("X", "Anna", kategorien)
+    duell.beitreten("Ben")
+    angebot = list(duell.optionen())
+    del kategorien[angebot[0]]                        # Admin löscht eine angebotene Kategorie
+    with pytest.raises(ValueError):
+        duell.waehle_kategorie("Anna", angebot[0])
+    neu = duell.optionen()                            # neues Angebot ohne die gelöschte Kategorie
+    assert angebot[0] not in neu and neu
+    duell.waehle_kategorie("Anna", neu[0])            # Spiel läuft normal weiter
+    assert duell.phase() == "antworten"
+
+
+def test_kategorie_mit_zu_wenigen_fragen_wird_nachtraeglich_nicht_gespielt():
+    kategorien = {"a": list(FRAGEN), "b": list(FRAGEN), "c": list(FRAGEN)}
+    duell = Duell("X", "Anna", kategorien)
+    duell.beitreten("Ben")
+    waehlbar = duell.optionen()[0]
+    kategorien[waehlbar] = kategorien[waehlbar][:1]   # nur noch 1 Frage
+    with pytest.raises(ValueError):
+        duell.waehle_kategorie("Anna", waehlbar)
+    assert waehlbar not in duell.optionen()

@@ -62,3 +62,58 @@ def test_neue_frage_kommt_im_duell_vor(tmp_path, monkeypatch):
 
 def test_adminseite_wird_ausgeliefert(tmp_path, monkeypatch):
     assert "Fragen verwalten" in client(tmp_path, monkeypatch).get("/admin").text
+
+
+def eingeloggt(tmp_path, monkeypatch):
+    c = client(tmp_path, monkeypatch)
+    c.headers.update(KOPF)
+    return c
+
+
+def test_neue_endpunkte_brauchen_das_passwort(tmp_path, monkeypatch):
+    c = client(tmp_path, monkeypatch)
+    for pfad, daten in (("/admin/kategorien", {"name": "x"}), ("/admin/kategorien/umbenennen", {"name": "x", "neuer_name": "y"}),
+                        ("/admin/kategorien/loeschen", {"name": "x"}),
+                        ("/admin/fragen/aendern", {**FRAGE, "alte_frage": "x"})):
+        assert c.post(pfad, json=daten).status_code == 401
+    assert c.get("/admin/kategorien").status_code == 401
+
+
+def test_kategorie_anlegen_umbenennen_loeschen(tmp_path, monkeypatch):
+    c = eingeloggt(tmp_path, monkeypatch)
+    assert c.post("/admin/kategorien", json={"name": "Film"}).json() == {"ok": True, "kategorie": "film"}
+    assert c.post("/admin/kategorien", json={"name": "film"}).status_code == 400          # gibt es schon
+    assert c.get("/admin/kategorien").json() == [{"name": "film", "anzahl": 0, "spielbar": False}]
+    assert c.post("/admin/kategorien/umbenennen", json={"name": "film", "neuer_name": "Kino"}).json()["kategorie"] == "kino"
+    assert c.post("/admin/kategorien/umbenennen", json={"name": "film", "neuer_name": "x1"}).status_code == 404
+    assert c.post("/admin/kategorien/loeschen", json={"name": "kino"}).status_code == 200
+    assert c.post("/admin/kategorien/loeschen", json={"name": "kino"}).status_code == 404
+    assert c.get("/admin/kategorien").json() == []
+    assert not list(tmp_path.glob("*.json"))
+
+
+def test_kategorie_wird_spielbar_mit_zwei_fragen(tmp_path, monkeypatch):
+    c = eingeloggt(tmp_path, monkeypatch)
+    c.post("/admin/kategorien", json={"name": "Rap"})
+    c.post("/admin/fragen", json={**FRAGE, "frage": "A?"})
+    assert c.get("/admin/kategorien").json()[0]["spielbar"] is False
+    c.post("/admin/fragen", json={**FRAGE, "frage": "B?"})
+    assert c.get("/admin/kategorien").json() == [{"name": "rap", "anzahl": 2, "spielbar": True}]
+
+
+def test_frage_aendern_ueber_die_api(tmp_path, monkeypatch):
+    c = eingeloggt(tmp_path, monkeypatch)
+    c.post("/admin/fragen", json=FRAGE)
+    neu = {**FRAGE, "alte_frage": "Wer ist Sido?", "frage": "Wer ist Sido wirklich?", "richtig": 2}
+    assert c.post("/admin/fragen/aendern", json=neu).status_code == 200
+    gespeichert = c.get("/admin/fragen").json()["rap"][0]
+    assert gespeichert["frage"] == "Wer ist Sido wirklich?" and gespeichert["richtig"] == 2
+    assert c.post("/admin/fragen/aendern", json={**neu, "alte_frage": "Gibt es nicht?"}).status_code == 404
+    assert c.post("/admin/fragen/aendern", json={**neu, "alte_frage": "Wer ist Sido wirklich?", "antworten": ["a"]}).status_code == 400
+
+
+def test_alle_fragen_einer_kategorie_loeschen_ist_erlaubt(tmp_path, monkeypatch):
+    c = eingeloggt(tmp_path, monkeypatch)
+    c.post("/admin/fragen", json=FRAGE)
+    assert c.post("/admin/fragen/loeschen", json={"kategorie": "rap", "frage": "Wer ist Sido?"}).status_code == 200
+    assert c.get("/admin/fragen").json() == {"rap": []}   # Kategorie bleibt, ist aber nicht spielbar
