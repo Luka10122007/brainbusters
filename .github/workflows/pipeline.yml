@@ -13,15 +13,36 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt pytest-cov
       - name: Syntax prüfen
         run: python -m compileall -q quiz.py spiel.py duell.py fragenbank.py rangliste.py server.py
-      - name: Automatische Tests
-        run: pytest -v
+      - name: Automatische Tests mit Testabdeckung
+        run: pytest -v --cov --cov-report=term-missing --cov-report=html
+      - name: Bericht zur Testabdeckung speichern
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testabdeckung
+          path: htmlcov
+
+  browser:
+    name: 2. Browser-Tests
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements-dev.txt
+      - name: Browser installieren
+        run: python -m playwright install --with-deps chromium
+      - name: Browser-Tests (echter Server, echte Browserfenster)
+        run: pytest -m e2e -v
 
   paket:
-    name: 2. Paket bauen und prüfen
-    needs: test
+    name: 3. Paket bauen und prüfen
+    needs: [test, browser]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
