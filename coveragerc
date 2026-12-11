@@ -1,0 +1,13 @@
+[run]
+include =
+    quiz.py
+    spiel.py
+    duell.py
+    fragenbank.py
+    rangliste.py
+    server.py
+
+[report]
+# Fällt die Testabdeckung unter diesen Wert, wird die Pipeline rot
+fail_under = 90
+show_missing = True
