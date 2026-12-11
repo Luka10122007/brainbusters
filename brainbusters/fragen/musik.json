@@ -1,0 +1,22 @@
+[
+  {
+    "frage": "Wofür steht die Abkürzung BPM?",
+    "antworten": [
+      "Beats per Minute",
+      "Bass pro Mix",
+      "Beat Power Mode",
+      "Bars pro Melodie"
+    ],
+    "richtig": 0
+  },
+  {
+    "frage": "Wie viele Saiten hat eine gewöhnliche Gitarre?",
+    "antworten": [
+      "6",
+      "4",
+      "5",
+      "8"
+    ],
+    "richtig": 0
+  }
+]

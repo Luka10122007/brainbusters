@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BrainBusters</title>
+<script>try { document.documentElement.dataset.theme = localStorage.getItem("bb-design") || "studio"; } catch (e) { document.documentElement.dataset.theme = "studio"; }</script>
+<style>
+  /* Design: Quizshow-Bühne. Kobaltblau, dicke Tinten-Kontur, harte Schatten. Die Antwortknöpfe sind bunte Buzzer. */
+  :root { --buehne:#2d35e8; --buehne2:#232bc4; --tinte:#14103a; --papier:#ffffff; --blass:#e9ebff;
+          --pink:#ff4f8b; --zitrone:#ffe14d; --minze:#2ee6a6; --himmel:#5cc8ff; --ok:#17c08a; --bad:#ff3d5a; --gedimmt:#5b5f9e;
+          --schrift: "Segoe UI Black", "Arial Black", "Helvetica Neue", system-ui, sans-serif;
+          --text-schrift: system-ui, "Segoe UI", Roboto, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:var(--text-schrift); color:var(--tinte); min-height:100vh;
+         background-color:var(--buehne);
+         background-image: radial-gradient(circle at 12% -8%, rgba(255,255,255,.30), transparent 42%),
+                           radial-gradient(circle at 105% 4%, rgba(255,79,139,.38), transparent 38%),
+                           radial-gradient(rgba(255,255,255,.13) 2px, transparent 2.5px);
+         background-size:auto, auto, 26px 26px; background-attachment:fixed; }
+  main { max-width:520px; margin:0 auto; padding:20px 16px 40px; }
+  .kopf { margin:18px 0 22px; }
+  .untertitel { display:flex; align-items:center; gap:12px; margin-top:14px; }
+  .untertitel svg { flex:none; width:52px; height:52px; transform:rotate(-7deg); filter:drop-shadow(3px 3px 0 var(--tinte)); }
+  .untertitel .sub { margin:0; }
+  h1 { font-family:var(--schrift); font-weight:900; font-size:clamp(2.3rem, 11vw, 3.4rem); line-height:1; letter-spacing:-1px;
+       margin:0; color:var(--papier); text-shadow:4px 4px 0 var(--tinte); }
+  h1 span { display:inline-block; background:var(--zitrone); color:var(--tinte); padding:0 10px 4px; margin-left:4px;
+            border:3px solid var(--tinte); border-radius:10px; box-shadow:4px 4px 0 var(--tinte); transform:rotate(-3deg); text-shadow:none; }
+  .sub { color:var(--blass); font-size:1.05rem; }
+  .card { background:var(--papier); border:3px solid var(--tinte); border-radius:18px; box-shadow:6px 6px 0 var(--tinte);
+          padding:20px; margin-bottom:22px; }
+  button, input { font:inherit; border-radius:12px; border:3px solid var(--tinte); padding:13px 16px; width:100%; color:var(--tinte); }
+  input { background:var(--blass); margin-bottom:12px; font-weight:600; }
+  input::placeholder { color:var(--gedimmt); font-weight:400; }
+  input:focus { background:#fff; }
+  button { background:var(--zitrone); font-weight:800; cursor:pointer; margin-bottom:12px; box-shadow:0 5px 0 var(--tinte);
+           transition:transform .08s, box-shadow .08s; text-align:left; }
+  button:hover:not(:disabled) { transform:translateY(-1px); box-shadow:0 6px 0 var(--tinte); }
+  button:active:not(:disabled) { transform:translateY(5px); box-shadow:0 0 0 var(--tinte); }
+  button.second { background:var(--blass); }
+  button:disabled { opacity:.55; cursor:default; }
+  :focus-visible { outline:4px solid var(--pink); outline-offset:3px; }
+  .hidden { display:none; }
+  .scorebar { display:flex; justify-content:space-between; align-items:center; gap:8px; background:var(--tinte); color:var(--papier); }
+  .scorebar div { flex:1; text-align:center; font-weight:700; word-break:break-word; }
+  .scorebar b { display:block; font-family:var(--schrift); font-size:2.4rem; line-height:1.1; color:var(--zitrone); }
+  .scorebar b.bump { animation:bump .5s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes bump { 40% { transform:scale(1.5) rotate(-6deg); color:var(--minze); } }
+  tr.top td:first-child { font-size:1.25rem; }
+  tr.top td { font-weight:700; }
+  .code { animation:schein 1.6s ease-in-out infinite alternate; }
+  @keyframes schein { to { box-shadow:0 0 0 6px rgba(20,16,58,.12); } }
+  .konfetti { position:fixed; inset:0; overflow:hidden; pointer-events:none; z-index:5; }
+  .konfetti i { position:absolute; top:-20px; width:10px; height:16px; border:2px solid var(--tinte); border-radius:3px;
+                animation:fall linear forwards; }
+  @keyframes fall { to { transform:translateY(110vh) rotate(720deg); } }
+  .scorebar .muted { color:var(--himmel); font-weight:600; }
+  .muted { color:var(--gedimmt); text-align:center; }
+  main > .muted { color:var(--blass); }
+  main > .muted a, main > .muted .linkknopf { color:var(--blass); }
+  .code { font-family:var(--schrift); font-size:2.6rem; letter-spacing:8px; text-align:center; background:var(--zitrone);
+          border:3px dashed var(--tinte); border-radius:12px; padding:8px 0 8px 8px; margin:12px 0; }
+  .bar { position:relative; height:26px; background:var(--blass); border:3px solid var(--tinte); border-radius:14px; overflow:hidden; margin-bottom:18px; }
+  .bar i { display:block; height:100%; width:100%; background:var(--ok); transition:background .3s; }
+  .bar span { position:absolute; right:10px; top:50%; transform:translateY(-50%); font-family:var(--schrift); font-size:.85rem; color:#fff; text-shadow:0 0 3px #000, 0 0 3px #000; }
+  .bar.knapp { animation:puls .5s ease-in-out infinite alternate; }
+  @keyframes puls { to { transform:scale(1.02); } }
+  .frage { font-family:var(--schrift); font-size:1.3rem; line-height:1.3; margin:0 0 20px; }
+  .fehler { color:var(--papier); background:var(--bad); border-radius:10px; text-align:center; font-weight:700; min-height:0; margin:0 0 12px; }
+  .fehler:not(:empty) { padding:10px 14px; border:3px solid var(--tinte); }
+  h2 { font-family:var(--schrift); font-size:1.2rem; margin:0 0 14px; }
+  h2 + .tabs { margin-top:0; }
+  table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  th { color:var(--gedimmt); font-weight:700; font-size:.78rem; border-bottom:3px solid var(--tinte); }
+  th, td { padding:8px 3px; text-align:center; }
+  td { border-bottom:1px solid var(--blass); }
+  td.name, th.name { text-align:left; word-break:break-word; font-weight:600; }
+  tr.ich td { background:var(--zitrone); font-weight:800; border-bottom-color:var(--zitrone); }
+  tr.trenner td { color:var(--gedimmt); padding:0; line-height:.8; border:0; }
+  ul.letzte { list-style:none; padding:0; margin:12px 0 0; font-size:.92rem; }
+  ul.letzte li { padding:8px 0; border-top:2px solid var(--blass); }
+  .klein { font-size:.8rem; }
+  .tabs { display:flex; gap:6px; margin-bottom:14px; }
+  .tab { flex:1; width:auto; margin:0; padding:8px 4px; font-size:.85rem; text-align:center; background:var(--blass);
+         box-shadow:0 3px 0 var(--tinte); }
+  .tab.aktiv { background:var(--pink); color:var(--papier); }
+  /* Buzzer: jede Antwort und jede Kategorie bekommt Farbe und Nummer, passend zur Zifferntaste */
+  #inhalt { counter-reset: nr; }
+  #inhalt .antwort, #inhalt .kategorie { display:flex; align-items:center; gap:12px; font-size:1.02rem; padding:14px 14px; margin-bottom:14px; }
+  #inhalt button:nth-of-type(4n+1) { background:var(--pink); color:#fff; }
+  #inhalt button:nth-of-type(4n+2) { background:var(--zitrone); }
+  #inhalt button:nth-of-type(4n+3) { background:var(--minze); }
+  #inhalt button:nth-of-type(4n+4) { background:var(--himmel); }
+  #inhalt .antwort { animation:rein .3s cubic-bezier(.2,1.5,.4,1) both; }
+  #inhalt .antwort:nth-of-type(2) { animation-delay:.05s; } #inhalt .antwort:nth-of-type(3) { animation-delay:.1s; }
+  #inhalt .antwort:nth-of-type(4) { animation-delay:.15s; }
+  @keyframes rein { from { opacity:0; transform:translateY(14px) scale(.96); } }
+  #inhalt.gesperrt .antwort { pointer-events:none; opacity:.45; }
+  #inhalt.gesperrt .antwort.gewaehlt { opacity:1; transform:translateY(5px); box-shadow:0 0 0 var(--tinte); outline:4px solid var(--tinte); outline-offset:2px; }
+  #inhalt .kategorie::after { content:attr(data-icon); margin-left:auto; font-size:1.5rem; line-height:1; }
+  #inhalt .antwort::before, #inhalt .kategorie::before { counter-increment: nr; content: counter(nr); flex:none; width:2rem; height:2rem;
+    display:inline-grid; place-items:center; border-radius:50%; background:var(--papier); color:var(--tinte);
+    border:3px solid var(--tinte); font-family:var(--schrift); font-size:.95rem; }
+  main > .muted { font-size:.9rem; }
+  .linkknopf { width:auto; display:inline; background:none; border:0; box-shadow:none; color:var(--blass); text-decoration:underline;
+    padding:0; margin:0; font-weight:400; cursor:pointer; text-align:left; }
+  .linkknopf:hover:not(:disabled), .linkknopf:active:not(:disabled) { transform:none; box-shadow:none; }
+  .overlay { position:fixed; inset:0; background:rgba(20,16,58,.85); display:flex; align-items:center;
+    justify-content:center; padding:16px; z-index:10; }
+  .overlay[hidden] { display:none; }
+  .overlay .panel { background:var(--papier); border:3px solid var(--tinte); border-radius:18px; padding:22px; max-width:460px; width:100%;
+    max-height:92vh; overflow:auto; box-shadow:8px 8px 0 var(--pink); }
+  .overlay h3 { font-family:var(--schrift); font-size:1rem; margin:18px 0 6px; }
+  .overlay ul { margin:0; padding-left:18px; font-size:.93rem; line-height:1.55; }
+  .tasten td { text-align:left; padding:6px 8px 6px 0; font-size:.93rem; border:0; }
+  .tasten td:first-child { white-space:nowrap; }
+  kbd { background:var(--zitrone); border:2px solid var(--tinte); border-bottom-width:4px; border-radius:7px; padding:1px 8px; font:inherit; font-weight:800; font-size:.85rem; }
+  .ergebnis { font-family:var(--schrift); font-size:1.7rem; text-align:center; margin:8px 0 18px; }
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } .konfetti { display:none; } }
+
+  /* ===== Design "Studio": Fernsehbühne bei Nacht. Dunkelblau, Gold, Lichtkegel, runde Buzzer ===== */
+  [data-theme=studio] { --tinte:#fff3c4; --papier:#0b1450; --blass:#17237e; --gedimmt:#a9b4ff;
+          --pink:#ff5c93; --zitrone:#ffcf3f; --minze:#2ee6a6; --himmel:#6fd0ff; --ok:#2ee6a6; --bad:#ff4d6d; }
+  [data-theme=studio] body { background-color:#040824;
+    background-image: conic-gradient(from 180deg at 18% -6%, transparent 158deg, rgba(120,150,255,.30) 176deg, transparent 194deg),
+                      conic-gradient(from 180deg at 84% -6%, transparent 166deg, rgba(255,207,63,.24) 184deg, transparent 202deg),
+                      radial-gradient(130% 55% at 50% 112%, #1e30b8, transparent 62%);
+    background-size:auto; background-attachment:fixed; }
+  [data-theme=studio] h1 { background:linear-gradient(#fff6c9, #ffcf3f 55%, #c98a00); -webkit-background-clip:text; background-clip:text;
+    color:transparent; text-shadow:none; filter:drop-shadow(0 3px 0 #5a3a00) drop-shadow(0 0 18px rgba(255,207,63,.4)); }
+  [data-theme=studio] h1 span { background:linear-gradient(#ffc2d6, #ff5c93 60%, #d4286a); -webkit-background-clip:text; background-clip:text;
+    color:transparent; border:0; box-shadow:none; transform:none; padding:0; margin-left:8px; }
+  [data-theme=studio] .untertitel svg { filter:drop-shadow(0 0 10px rgba(255,92,147,.7)); }
+  [data-theme=studio] .sub { color:#c9d0ff; }
+  [data-theme=studio] .card { background:linear-gradient(180deg, #131f72, #0a1244); border:2px solid rgba(255,207,63,.75);
+    border-radius:22px; box-shadow:0 0 0 5px rgba(255,207,63,.07), 0 20px 44px rgba(0,0,0,.5); }
+  [data-theme=studio] button, [data-theme=studio] input { border:2px solid rgba(255,207,63,.8); border-radius:999px; color:#fff; padding-left:20px; padding-right:20px; }
+  [data-theme=studio] input { background:#080f3d; color:#fff; font-weight:500; }
+  [data-theme=studio] input:focus { background:#0d1650; }
+  [data-theme=studio] input::placeholder { color:#8d99f0; }
+  [data-theme=studio] button { background:linear-gradient(#2c3fd6, #141f8f); color:#fff;
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.28), 0 6px 14px rgba(0,0,0,.45); }
+  [data-theme=studio] button.second { background:linear-gradient(#26359f, #121b78); }
+  [data-theme=studio] #btn-zufall { background:linear-gradient(#ffe27a, #ffb400); color:#3a2600; border-color:#fff3c4; }
+  [data-theme=studio] button:hover:not(:disabled) { transform:none; box-shadow:inset 0 2px 0 rgba(255,255,255,.3), 0 0 0 3px rgba(255,207,63,.35), 0 6px 18px rgba(255,207,63,.35); }
+  [data-theme=studio] button:active:not(:disabled) { transform:translateY(2px); box-shadow:inset 0 2px 0 rgba(255,255,255,.2), 0 2px 6px rgba(0,0,0,.5); }
+  [data-theme=studio] .scorebar { color:#fff; }
+  [data-theme=studio] .tab { padding:8px 4px; box-shadow:none; background:#121c6e; color:#fff; }
+  [data-theme=studio] .tab.aktiv { background:linear-gradient(#ffe27a, #ffb400); color:#3a2600; }
+  [data-theme=studio] #inhalt button:nth-of-type(n) { background:linear-gradient(#2c3fd6, #141f8f); color:#fff; }
+  [data-theme=studio] #inhalt .antwort::before, [data-theme=studio] #inhalt .kategorie::before { background:linear-gradient(#ffe27a, #ffb400); color:#3a2600; border-color:#7a5200; }
+  [data-theme=studio] #inhalt.gesperrt .antwort.gewaehlt { background:linear-gradient(#ffe27a, #ffb400); color:#3a2600; outline:3px solid #fff; transform:none; box-shadow:0 0 22px rgba(255,207,63,.7); }
+  [data-theme=studio] .frage { color:#fff; font-size:1.35rem; }
+  [data-theme=studio] .scorebar { background:linear-gradient(90deg, #0a1244, #1c2cae 50%, #0a1244); }
+  [data-theme=studio] .scorebar b { color:#ffcf3f; text-shadow:0 0 16px rgba(255,207,63,.6); }
+  [data-theme=studio] .bar { background:#050a2a; border:2px solid rgba(255,207,63,.8); }
+  [data-theme=studio] .code { background:linear-gradient(#ffe27a, #ffb400); color:#3a2600; border-color:#7a5200; }
+  [data-theme=studio] th { border-bottom-color:rgba(255,207,63,.8); }
+  [data-theme=studio] td { border-bottom-color:rgba(255,255,255,.1); }
+  [data-theme=studio] tr.ich td { background:rgba(255,207,63,.2); color:#ffe27a; border-bottom-color:transparent; }
+  [data-theme=studio] ul.letzte li { border-top-color:rgba(255,255,255,.12); }
+  [data-theme=studio] .ergebnis, [data-theme=studio] h2 { color:#ffe27a; text-shadow:0 0 18px rgba(255,207,63,.45); }
+  [data-theme=studio] .muted { color:#a9b4ff; }
+  [data-theme=studio] .scorebar .muted { color:#6fd0ff; }
+  [data-theme=studio] kbd { background:#17237e; border-color:rgba(255,207,63,.8); color:#fff; }
+  [data-theme=studio] .overlay .panel { background:linear-gradient(180deg, #131f72, #0a1244); border:2px solid rgba(255,207,63,.75); box-shadow:0 0 40px rgba(255,207,63,.25); }
+  [data-theme=studio] .overlay { background:rgba(2,4,20,.88); }
+  [data-theme=studio] :focus-visible { outline-color:#ffcf3f; }
+  [data-theme=studio] main > .muted, [data-theme=studio] main > .muted a, [data-theme=studio] main > .muted .linkknopf { color:#c9d0ff; }
+  [data-theme=studio] .linkknopf { background:none; box-shadow:none; border:0; padding:0; }
+
+  /* ===== Design "Pop": hell, weich, lila mit bunten Buzzern ===== */
+  [data-theme=pop] { --tinte:#2b1a63; --papier:#ffffff; --blass:#f0ebff; --gedimmt:#7a6fb0;
+          --pink:#ff5fa2; --zitrone:#ffc83d; --minze:#27d3a2; --himmel:#4db8ff; --lila:#6c47ff; }
+  [data-theme=pop] body { background-color:#e9e1ff;
+    background-image: radial-gradient(circle at 10% 8%, #ffd1e8 0, transparent 34%), radial-gradient(circle at 92% 14%, #c9e6ff 0, transparent 36%),
+                      radial-gradient(circle at 50% 100%, #d9ccff 0, transparent 50%);
+    background-size:auto; background-attachment:fixed; }
+  [data-theme=pop] h1 { color:var(--tinte); text-shadow:none; }
+  [data-theme=pop] h1 span { background:linear-gradient(#8a6bff, #6c47ff); color:#fff; border:0; box-shadow:0 6px 0 #3a1fb3; transform:rotate(-2deg); }
+  [data-theme=pop] .sub { color:#5a4a99; }
+  [data-theme=pop] .untertitel svg { filter:drop-shadow(0 4px 0 rgba(43,26,99,.25)); }
+  [data-theme=pop] .card { border:0; border-radius:28px; box-shadow:0 10px 0 rgba(108,71,255,.16), 0 22px 40px rgba(60,30,160,.14); }
+  [data-theme=pop] button, [data-theme=pop] input { border:0; border-radius:18px; }
+  [data-theme=pop] input { border:2px solid #dcd2ff; background:#f7f4ff; }
+  [data-theme=pop] button { background:linear-gradient(#8a6bff, #6c47ff); color:#fff; box-shadow:0 6px 0 #3a1fb3; }
+  [data-theme=pop] button.second { background:#fff; color:#4a2fc4; border:2px solid #dcd2ff; box-shadow:0 5px 0 #dcd2ff; }
+  [data-theme=pop] #btn-zufall { background:linear-gradient(#ffd96b, #ffb400); color:#3a2600; box-shadow:0 6px 0 #b57f00; }
+  [data-theme=pop] button:hover:not(:disabled) { transform:translateY(-2px); }
+  [data-theme=pop] .tab { background:#f0ebff; color:#4a2fc4; box-shadow:0 3px 0 #dcd2ff; }
+  [data-theme=pop] .tab.aktiv { background:var(--lila); color:#fff; box-shadow:0 3px 0 #3a1fb3; }
+  [data-theme=pop] #inhalt button:nth-of-type(n) { box-shadow:0 6px 0 rgba(43,26,99,.35); }
+  [data-theme=pop] #inhalt button:nth-of-type(4n+2), [data-theme=pop] #inhalt button:nth-of-type(4n+3), [data-theme=pop] #inhalt button:nth-of-type(4n+4) { color:var(--tinte); }
+  [data-theme=pop] #inhalt .antwort::before, [data-theme=pop] #inhalt .kategorie::before { border:0; box-shadow:0 2px 0 rgba(43,26,99,.25); }
+  [data-theme=pop] .scorebar { background:linear-gradient(135deg, #7a55ff, #b04bff); }
+  [data-theme=pop] .scorebar .muted { color:#e6dcff; }
+  [data-theme=pop] .bar { border:0; background:#ece6ff; }
+  [data-theme=pop] .code { background:#fff3c2; border-color:#e0a800; }
+  [data-theme=pop] tr.ich td { background:#fff3c2; border-bottom-color:transparent; }
+  [data-theme=pop] th { border-bottom-color:#dcd2ff; }
+  [data-theme=pop] td { border-bottom-color:#f0ebff; }
+  [data-theme=pop] .overlay .panel { border:0; box-shadow:0 12px 0 var(--pink); }
+  [data-theme=pop] kbd { background:#fff3c2; }
+  [data-theme=pop] main > .muted, [data-theme=pop] main > .muted a, [data-theme=pop] main > .muted .linkknopf { color:#4a2fc4; }
+  [data-theme=pop] .linkknopf { background:none; box-shadow:none; border:0; }
+</style>
+</head>
+<body>
+<main>
+  <header class="kopf">
+    
+    <h1>BRAIN<span>BUSTERS</span></h1>
+    <div class="untertitel">
+      <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <g stroke="#14103a" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+        <path fill="#ff4f8b" d="M19 45c-8 0-13-6-12-13 0-5 3-8 7-9-1-7 5-13 12-12 3-4 11-4 14 0 7-1 13 5 12 12 5 1 8 5 7 10-1 7-6 12-12 12z"/>
+        <path fill="#ffe14d" d="M35 15 22 36h10l-4 15 16-23H33z"/>
+      </g>
+    </svg>
+      <p class="sub">Das Quizduell für schlaue Köpfe</p>
+    </div>
+  </header>
+
+  <section id="start" class="card">
+    <input id="name" maxlength="20" placeholder="Dein Name" autocomplete="off">
+    <button id="btn-zufall">Gegen Zufallsgegner spielen</button>
+    <button id="btn-freund" class="second">Freund herausfordern</button>
+    <input id="code" maxlength="5" placeholder="Freund-Code eingeben" autocomplete="off">
+    <button id="btn-beitreten" class="second">Mit Code beitreten</button>
+  </section>
+
+  <section id="rang" class="card"></section>
+
+  <section id="spiel" class="hidden">
+    <div class="card scorebar">
+      <div><span id="n1"></span><b id="p1">0</b></div>
+      <div class="muted" id="rundeninfo"></div>
+      <div><span id="n2"></span><b id="p2">0</b></div>
+    </div>
+    <div class="card" id="inhalt"></div>
+  </section>
+
+  <p class="fehler" id="fehler" role="alert"></p>
+  <p class="muted"><button id="hilfe-knopf" class="linkknopf" type="button">Steuerung &amp; Hilfe (H)</button> &nbsp;·&nbsp; <button id="design-knopf" class="linkknopf" type="button"></button> &nbsp;·&nbsp; <a href="/admin">Fragen verwalten</a></p>
+</main>
+
+<div id="hilfe" class="overlay" role="dialog" aria-modal="true" aria-labelledby="hilfe-titel" hidden>
+  <div class="panel">
+    <h2 id="hilfe-titel">Steuerung &amp; Hilfe</h2>
+    <h3>Tastatur</h3>
+    <table class="tasten">
+      <tr><td><kbd>H</kbd></td><td>Diese Hilfe öffnen und schließen</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Hilfe schließen</td></tr>
+      <tr><td><kbd>1</kbd> bis <kbd>4</kbd></td><td>Antwort wählen (die Nummer steht am Knopf)</td></tr>
+      <tr><td><kbd>1</kbd> bis <kbd>3</kbd></td><td>Kategorie wählen</td></tr>
+      <tr><td><kbd>Tab</kbd> <kbd>Enter</kbd></td><td>Knöpfe anspringen und auslösen</td></tr>
+    </table>
+    <p class="muted klein">In Eingabefeldern (Name, Code) wird nur getippt, dort öffnet <kbd>H</kbd> die Hilfe nicht.</p>
+    <h3>Spielablauf</h3>
+    <ul>
+      <li>Fordere einen Freund mit dem Code heraus oder spiele gegen einen Zufallsgegner.</li>
+      <li>Ein Duell hat 3 Runden mit je 2 Fragen. Abwechselnd wählt ein Spieler die Kategorie, beide beantworten dieselben Fragen.</li>
+      <li>Pro Frage hast du 20 Sekunden. Keine Antwort zählt als falsch. Die Zeit läuft auch bei geöffneter Hilfe weiter.</li>
+      <li>Rangliste: Sieg 3 Punkte, Unentschieden 1 Punkt, Niederlage 0 Punkte.</li>
+      <li>Lädst du die Seite neu, geht das Spiel im selben Browser-Tab weiter.</li>
+    </ul>
+    <button id="hilfe-zu" type="button" style="margin-top:16px">Schließen</button>
+  </div>
+</div>
+
+<script>
+const ZEIT = 20;           // Sekunden pro Frage
+const $ = id => document.getElementById(id);
+const S = { id: null, name: null, key: null, fragen: [], idx: 0, antworten: [], poll: null, timer: null };
+
+function merke(wert) {
+  try { wert ? sessionStorage.setItem("bb", JSON.stringify(wert)) : sessionStorage.removeItem("bb"); } catch (e) {}
+}
+function gemerkt() {
+  try { return JSON.parse(sessionStorage.getItem("bb")); } catch (e) { return null; }
+}
+
+async function api(pfad, body) {
+  const antwort = await fetch(pfad, body ? { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body) } : {});
+  const daten = await antwort.json().catch(() => ({}));
+  if (!antwort.ok) throw new Error(daten.detail || "Etwas ist schiefgegangen.");
+  return daten;
+}
+
+function zeigeFehler(text) { $("fehler").textContent = text || ""; }
+
+function el(tag, text, klasse) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;     // textContent: Namen können kein HTML einschleusen
+  if (klasse) e.className = klasse;
+  return e;
+}
+function inhaltLeeren() { clearInterval(S.timer); $("inhalt").replaceChildren(); return $("inhalt"); }
+
+const ZEITRAEUME = [["gesamt", "Gesamt"], ["monat", "30 Tage"], ["woche", "7 Tage"], ["tag", "24 Std"]];
+const MEDAILLEN = { 1: "🥇", 2: "🥈", 3: "🥉" };
+
+async function zeigeRangliste(box, eigener, zeitraum = "gesamt") {
+  try {
+    const frage = `/rangliste?zeitraum=${zeitraum}` + (eigener ? `&name=${encodeURIComponent(eigener)}` : "");
+    const d = await api(frage);
+    box.replaceChildren(el("h2", "🏆 Globale Rangliste"));
+    const reiter = el("div", undefined, "tabs");
+    ZEITRAEUME.forEach(([schluessel, text]) => {
+      const b = el("button", text, schluessel === zeitraum ? "tab aktiv" : "tab");
+      b.onclick = () => zeigeRangliste(box, eigener, schluessel);
+      reiter.append(b);
+    });
+    box.append(reiter);
+    if (!d.tabelle.length) {
+      box.append(el("p", zeitraum === "gesamt" ? "Noch keine Spiele. Sei der Erste im Ranking!" : "In diesem Zeitraum wurde noch nicht gespielt.", "muted"));
+      return;
+    }
+    const tabelle = el("table"), kopf = el("tr");
+    [["#", ""], ["Name", "name"], ["Sp", ""], ["S", ""], ["U", ""], ["N", ""], ["Richtig", ""], ["Pkt", ""]]
+      .forEach(([t, k]) => kopf.append(el("th", t, k)));
+    tabelle.append(kopf);
+    const zeile = (z) => {
+      const tr = el("tr", undefined, (z.name === eigener ? "ich " : "") + (z.platz <= 3 ? "top" : ""));
+      [[MEDAILLEN[z.platz] || z.platz], [z.name, "name"], [z.spiele], [z.siege], [z.unentschieden], [z.niederlagen], [z.richtig], [z.punkte]]
+        .forEach(([t, k]) => tr.append(el("td", String(t), k)));
+      return tr;
+    };
+    d.tabelle.forEach(z => tabelle.append(zeile(z)));
+    if (d.ich && !d.tabelle.some(z => z.name === d.ich.name)) {        // eigener Platz außerhalb der Top-Liste
+      const trenner = el("tr", undefined, "trenner"), punkte = el("td", "⋮"); punkte.colSpan = 8; trenner.append(punkte);
+      tabelle.append(trenner, zeile(d.ich));
+    }
+    box.append(tabelle, el("p", `${d.anzahl} Spieler in dieser Wertung. Sp = Spiele, S = Siege, U = Unentschieden, N = Niederlagen, Richtig = richtige Antworten. Punkte: 3 pro Sieg, 1 pro Unentschieden.`, "muted klein"));
+    if (d.letzte.length) {
+      box.append(el("h2", "Letzte Duelle"));
+      const liste = el("ul", undefined, "letzte");
+      d.letzte.forEach(l => {
+        const [a, b] = l.spieler;
+        const ende = l.sieger === null ? "Unentschieden" : `${l.sieger} gewinnt`;
+        liste.append(el("li", `${a} ${l.punkte[a]} : ${l.punkte[b]} ${b}, ${ende}`));
+      });
+      box.append(liste);
+    }
+  } catch (e) { box.replaceChildren(el("p", "Die Rangliste ist gerade nicht erreichbar.", "muted")); }
+}
+
+function leseName() {
+  const name = $("name").value.trim();
+  if (!name) { zeigeFehler("Bitte gib zuerst deinen Namen ein."); return null; }
+  zeigeFehler();
+  return name;
+}
+
+async function starten(aktion) {
+  const name = leseName(); if (!name) return;
+  try {
+    const d = await aktion(name);
+    S.id = d.id; S.name = name; S.key = null;
+    merke({ id: S.id, name });
+    $("start").classList.add("hidden"); $("rang").classList.add("hidden"); $("spiel").classList.remove("hidden");
+    abfragen(); clearInterval(S.poll); S.poll = setInterval(abfragen, 2000);
+  } catch (e) { zeigeFehler(e.message); }
+}
+
+async function abfragen() {
+  try { zeichne(await api(`/duelle/${S.id}?name=${encodeURIComponent(S.name)}`)); zeigeFehler(); }
+  catch (e) { zeigeFehler(e.message); }
+}
+
+function setzePunkte(id, wert) {                       // Zahl springt kurz hoch, wenn sich der Punktestand ändert
+  const e = $(id);
+  if (e.textContent === String(wert)) return;
+  e.textContent = wert; e.classList.remove("bump"); void e.offsetWidth; e.classList.add("bump");
+}
+const ICONS = { musik: "🎵", sport: "⚽", allgemein: "💡" };
+function konfetti() {
+  const farben = ["var(--pink)", "var(--zitrone)", "var(--minze)", "var(--himmel)", "#fff"];
+  const box = el("div", undefined, "konfetti"); box.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 40; i++) {
+    const c = el("i"); c.style.left = Math.random() * 100 + "%"; c.style.background = farben[i % farben.length];
+    c.style.animationDuration = 2.2 + Math.random() * 2 + "s"; c.style.animationDelay = Math.random() * 0.8 + "s";
+    box.append(c);
+  }
+  document.body.append(box); setTimeout(() => box.remove(), 5500);
+}
+
+function zeichne(d) {
+  const gegner = d.spieler.find(n => n !== S.name) || "…";
+  $("n1").textContent = S.name; setzePunkte("p1", d.punkte[S.name] ?? 0);
+  $("n2").textContent = gegner;  setzePunkte("p2", d.punkte[gegner] ?? 0);
+  $("rundeninfo").textContent = d.phase === "wartet_auf_gegner" ? "" : `Runde ${Math.max(d.runde, 1)}/${d.runden_gesamt}`;
+
+  if (d.phase === "antworten" && !d.schon_geantwortet) {
+    const key = `${d.id}-${d.runde}`;
+    if (S.key !== key) { S.key = key; S.fragen = d.fragen; S.idx = 0; S.antworten = []; frageZeigen(d.kategorie); }
+    return;
+  }
+  S.key = null;
+  const box = inhaltLeeren();
+  if (d.phase === "wartet_auf_gegner") {
+    box.append(el("p", "Schick diesen Code an deinen Freund:", "muted"), el("div", d.id, "code"),
+               el("p", "Warte auf Gegner …", "muted"));
+  } else if (d.phase === "kategorie_waehlen") {
+    if (d.optionen) {
+      box.append(el("p", "Wähle eine Kategorie:", "muted"));
+      d.optionen.forEach(k => {
+        const schoen = k.replace(/[-_]/g, " "), b = el("button", schoen.charAt(0).toUpperCase() + schoen.slice(1), "kategorie");
+        b.dataset.icon = ICONS[k] || "🎯";
+        b.onclick = async () => { b.disabled = true; try { await api(`/duelle/${S.id}/kategorie`, { name: S.name, kategorie: k }); abfragen(); } catch (e) { zeigeFehler(e.message); b.disabled = false; } };
+        box.append(b);
+      });
+    } else box.append(el("p", `${d.am_zug} wählt eine Kategorie …`, "muted"));
+  } else if (d.phase === "antworten") {
+    box.append(el("p", `Warte auf ${gegner} …`, "muted"));
+  } else if (d.phase === "beendet") {
+    clearInterval(S.poll); merke(null);
+    const text = d.sieger === null ? "Unentschieden!" : d.sieger === S.name ? "Du hast gewonnen! 🎉" : `${d.sieger} gewinnt.`;
+    const b = el("button", "Neues Spiel"); b.onclick = () => location.reload();
+    const stand = `${S.name} ${d.punkte[S.name]} : ${d.punkte[gegner]} ${gegner}`;
+    const rang = el("div");
+    if (d.sieger === S.name) konfetti();
+    box.append(el("div", text, "ergebnis"), el("p", `Endstand: ${stand}`, "muted"), b, rang);
+    zeigeRangliste(rang, S.name);
+  }
+}
+
+function frageZeigen(kategorie) {
+  const f = S.fragen[S.idx], box = inhaltLeeren();
+  const balken = el("div", undefined, "bar"), fuell = el("i"), zahl = el("span", String(ZEIT)); balken.append(fuell, zahl);
+  box.append(el("p", `${kategorie.toUpperCase()} · Frage ${S.idx + 1}/${S.fragen.length}`, "muted"), balken, el("p", f.frage, "frage"));
+  const ende = Date.now() + ZEIT * 1000;
+  let fertig = false;
+  const weiter = wahl => {
+    if (fertig) return; fertig = true; clearInterval(S.timer);
+    S.antworten.push(wahl); S.idx++;
+    S.idx < S.fragen.length ? frageZeigen(kategorie) : senden();
+  };
+  let gewaehlt = false;
+  const waehle = (b, i) => {                          // gewählter Buzzer bleibt kurz gedrückt, dann kommt die nächste Frage
+    if (gewaehlt || fertig) return; gewaehlt = true; clearInterval(S.timer);
+    b.classList.add("gewaehlt"); box.classList.add("gesperrt");
+    setTimeout(() => { box.classList.remove("gesperrt"); weiter(i); }, 220);
+  };
+  f.antworten.forEach((text, i) => { const b = el("button", text, "antwort"); b.onclick = () => waehle(b, i); box.append(b); });
+  S.timer = setInterval(() => {
+    const rest = ende - Date.now();
+    fuell.style.width = Math.max(0, rest / (ZEIT * 10)) + "%";
+    zahl.textContent = Math.max(0, Math.ceil(rest / 1000));
+    fuell.style.background = rest > 10000 ? "var(--ok)" : rest > 5000 ? "var(--zitrone)" : "var(--bad)";
+    balken.classList.toggle("knapp", rest <= 5000);
+    if (rest <= 0) weiter(-1);                        // Zeit abgelaufen: zählt als falsch
+  }, 100);
+}
+
+async function senden() {
+  inhaltLeeren().append(el("p", "Antworten werden gesendet …", "muted"));
+  try { await api(`/duelle/${S.id}/antworten`, { name: S.name, antworten: S.antworten }); abfragen(); }
+  catch (e) { zeigeFehler(e.message); }
+}
+
+$("btn-zufall").onclick = () => starten(name => api("/duelle/zufall", { name }));
+$("btn-freund").onclick = () => starten(name => api("/duelle/freund", { name }));
+$("btn-beitreten").onclick = () => {
+  const code = $("code").value.trim().toUpperCase();
+  if (!code) { zeigeFehler("Bitte gib den Code deines Freundes ein."); return; }
+  starten(name => api("/duelle/beitreten", { name, code }));
+};
+
+zeigeRangliste($("rang"));
+// --- Design wechseln (Studio, Pop, Bühne), die Wahl bleibt im Browser gespeichert ---------------
+const DESIGNS = [["studio", "Studio"], ["pop", "Pop"], ["buehne", "Bühne"]];
+function zeigeDesign() {
+  const aktuell = document.documentElement.dataset.theme;
+  $("design-knopf").textContent = "Design: " + (DESIGNS.find(d => d[0] === aktuell) || DESIGNS[0])[1];
+}
+$("design-knopf").onclick = () => {
+  const i = DESIGNS.findIndex(d => d[0] === document.documentElement.dataset.theme);
+  const neu = DESIGNS[(i + 1) % DESIGNS.length][0];
+  document.documentElement.dataset.theme = neu;
+  try { localStorage.setItem("bb-design", neu); } catch (e) {}
+  zeigeDesign();
+};
+zeigeDesign();
+
+// --- Steuerungshilfe und Tastatur ------------------------------------------------------------
+const hilfe = $("hilfe");
+let hilfeVorher = null;
+
+function oeffneHilfe() { hilfeVorher = document.activeElement; hilfe.hidden = false; $("hilfe-zu").focus(); }
+function schliesseHilfe() {
+  if (hilfe.hidden) return;
+  hilfe.hidden = true;
+  if (hilfeVorher && hilfeVorher.focus) hilfeVorher.focus();    // Fokus zurück, wo er vorher war
+  hilfeVorher = null;
+}
+$("hilfe-knopf").onclick = oeffneHilfe;
+$("hilfe-zu").onclick = schliesseHilfe;
+hilfe.addEventListener("click", e => { if (e.target === hilfe) schliesseHilfe(); });   // Klick neben das Fenster
+
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;      // Tastenkombinationen des Browsers nicht stören
+  if (e.key === "Escape") { schliesseHilfe(); return; }
+  if (hilfe.hidden === false && e.key === "Tab") { e.preventDefault(); $("hilfe-zu").focus(); return; }   // Fokus bleibt im Fenster
+  const feld = document.activeElement;
+  if (feld && /^(INPUT|TEXTAREA|SELECT)$/.test(feld.tagName)) return;                  // beim Tippen nichts auslösen
+  if (e.key.toLowerCase() === "h") { e.preventDefault(); hilfe.hidden ? oeffneHilfe() : schliesseHilfe(); return; }
+  if (!hilfe.hidden || !/^[1-9]$/.test(e.key)) return;
+  const ziel = document.querySelectorAll("#inhalt .antwort, #inhalt .kategorie")[Number(e.key) - 1];
+  if (ziel && !ziel.disabled) { e.preventDefault(); ziel.click(); }                    // Zifferntaste = Knopf mit dieser Nummer
+});
+
+const alt = gemerkt();                                 // Seite neu geladen: Spiel fortsetzen
+if (alt) { $("name").value = alt.name; starten(() => Promise.resolve({ id: alt.id })); }
+</script>
+</body>
+</html>
