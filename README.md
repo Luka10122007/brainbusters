@@ -77,7 +77,7 @@ Schlägt ein Schritt fehl, stoppt die Pipeline (roter Haken). Nur geprüfter Cod
 | Anforderungen | Abschnitt "Anforderungen" |
 | Entwurf | Trennung in Spielregeln (`spiel.py`, `duell.py`), Oberfläche (`static`) und Schnittstelle (`server.py`) |
 | Umsetzung | Iterationen 0 bis 5 |
-| Test | Szenarien T1 bis T60, vollständig automatisiert: Komponenten-, Schnittstellen- und Browser-Tests (99 Tests), siehe `docs/testkonzept.md` |
+| Test | Szenarien T1 bis T61, vollständig automatisiert: Komponenten-, Schnittstellen- und Browser-Tests (100 Tests), siehe `docs/testkonzept.md` |
 | Auslieferung | Docker-Paket, optional Hosting auf Render |
 | Wartung | Neue Fragen als JSON-Datei, jede Änderung läuft durch die Pipeline |
 
@@ -223,3 +223,5 @@ Dann im Browser `http://127.0.0.1:8000/docs` öffnen: Dort kann man die Schnitts
 | `H` | Steuerungshilfe öffnen/schließen (Webseite). In der Konsole: `h` bei jeder Eingabe |
 | `Esc` | Hilfe schließen |
 | `1` bis `4` | Antwort bzw. Kategorie wählen (die Nummer steht am Knopf) |
+
+Das Aussehen lässt sich unten auf der Startseite mit „Design“ wechseln (Studio, Pop, Bühne). Test T61 prüft das automatisch.

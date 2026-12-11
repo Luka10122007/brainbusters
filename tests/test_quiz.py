@@ -37,3 +37,14 @@ def test_fehlerhafte_frage_wird_abgelehnt(aenderung):
 def test_mischen_behaelt_die_loesung():
     neu = mische_antworten(GUT)
     assert neu["antworten"][neu["richtig"]] == "c"
+
+
+def test_hilfe_in_der_konsole(monkeypatch, capsys):
+    """T58: 'h' (auch groß) zeigt die Hilfe an und fragt danach erneut; die Hilfe zählt nicht als Antwort."""
+    import quiz
+    eingaben = iter(["h", "H", "x", "2"])
+    monkeypatch.setattr("builtins.input", lambda _="": next(eingaben))
+    assert quiz.waehle_nummer("Antwort", 4) == 1
+    ausgabe = capsys.readouterr().out
+    assert ausgabe.count("Steuerung & Hilfe") == 2
+    assert "Ungültige Eingabe" in ausgabe
